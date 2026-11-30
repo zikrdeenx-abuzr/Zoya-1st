@@ -255,6 +255,9 @@ jobs:
           print('zoya patch applied')
           PYEOF
           python3 /tmp/zoya_patch.py .
+      - name: Fix multi-catch in ZoyaDeviceController
+        working-directory: build_src/NeuroPilot-AI-v4.3
+        run: sed -i 's/SecurityException | RuntimeException/RuntimeException/g' app/src/main/java/com/neuropilot/assistant/ZoyaDeviceController.java
       - name: Build, check and verify APK
         working-directory: build_src/NeuroPilot-AI-v4.3
         run: bash scripts/build-android.sh

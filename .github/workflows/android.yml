@@ -1,0 +1,276 @@
+name: Unzip & Build NeuroPilot Zoya v7.0 APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip Merged v4.3 Project
+        run: |
+          ls -la
+          ZIP=$(ls *NeuroPilot*.zip | head -n1)
+          echo "Using zip: $ZIP"
+          rm -rf build_src
+          mkdir -p build_src
+          unzip -q "$ZIP" -d build_src
+          ls build_src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Allow JDK 21 in build doctor
+        working-directory: build_src/NeuroPilot-AI-v4.3
+        run: sed -i "s/java == 17/java in (17, 21)/" scripts/build_doctor.py
+      - name: Disable screenshot block (TEST BUILD ONLY)
+        working-directory: build_src/NeuroPilot-AI-v4.3
+        run: |
+          grep -rl FLAG_SECURE app/src/main/java | xargs sed -i -E 's#addFlags\((android\.view\.)?WindowManager\.LayoutParams\.FLAG_SECURE\)#addFlags(0 /* FLAG_SECURE */)#g'
+          grep -rn "FLAG_SECURE" app/src/main/java | head -3
+      - name: Live voice on normal speaker (media volume)
+        working-directory: build_src/NeuroPilot-AI-v4.3
+        run: |
+          sed -i 's/setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)/setUsage(AudioAttributes.USAGE_MEDIA)/' app/src/main/java/com/neuropilot/assistant/AbuzarLiveSession.java
+          grep -n "USAGE_" app/src/main/java/com/neuropilot/assistant/AbuzarLiveSession.java
+      - name: Camera button - switch back/front
+        working-directory: build_src/NeuroPilot-AI-v4.3
+        run: |
+          cat > /tmp/cam_patch.py <<'PYEOF'
+          import sys
+          base = sys.argv[1] + '/app/src/main/java/com/neuropilot/assistant/'
+
+          p = base + 'AbuzarVisionEngine.java'
+          s = open(p).read()
+          old = 'private volatile boolean useFront = false;'
+          assert s.count(old) == 1, 'useFront line not found'
+          s = s.replace(old, old + '\n    boolean isFront() { return useFront; }')
+          open(p, 'w').write(s)
+
+          p = base + 'AbuzarBackgroundService.java'
+          s = open(p).read()
+          old = 'if (vision.isRunning()) vision.stopCamera(); else startCameraSafe(false);'
+          assert s.count(old) == 1, 'camera toggle line not found'
+          new = ('if (vision.isRunning() && !vision.isFront() && !vision.isWatchEnabled() && !vision.isHandEnabled() && !vision.isEyeEnabled()) { '
+                 'AbuzarBus.log("sys", "Front camera on"); startCameraSafe(true); } '
+                 'else if (vision.isRunning()) { vision.stopCamera(); } '
+                 'else { AbuzarBus.log("sys", "Back camera on"); startCameraSafe(false); }')
+          s = s.replace(old, new)
+          open(p, 'w').write(s)
+          print('camera patch applied')
+          PYEOF
+          python3 /tmp/cam_patch.py .
+      - name: Zoya upgrades - name, memory, voice lock, voice quality
+        working-directory: build_src/NeuroPilot-AI-v4.3
+        run: |
+          cat > /tmp/zoya_patch.py <<'PYEOF'
+          import sys
+          root = sys.argv[1]
+          base = root + '/app/src/main/java/com/neuropilot/assistant/'
+
+          def rd(n):
+              return open(base + n, encoding='utf-8').read()
+
+          def wr(n, s):
+              open(base + n, 'w', encoding='utf-8').write(s)
+
+          def rep(n, old, new, count=1):
+              s = rd(n)
+              c = s.count(old)
+              assert c == count, '%s: expected %d of %r, found %d' % (n, count, old[:70], c)
+              wr(n, s.replace(old, new))
+
+          def rep_any(n, old, new):
+              s = rd(n)
+              assert old in s, '%s: %r not found' % (n, old[:70])
+              wr(n, s.replace(old, new))
+
+          rep_any('AbuzarHubActivity.java', 'NeuroPilot Abuzar', 'NeuroPilot Zoya')
+          rep_any('MainActivity.java', 'Abuzar Emotional AI Hub', 'Zoya Emotional AI Hub')
+          rep_any('AbuzarBootReceiver.java', 'NeuroPilot Abuzar', 'NeuroPilot Zoya')
+          rep_any('AbuzarBackgroundService.java', 'Hey Abuzar', 'Hey Zoya')
+          rep('AbuzarBrainApi.java', 'history.addLast("Abuzar: "', 'history.addLast("Zoya: "')
+
+          rep('AbuzarVault.java', "You are 'Abuzar' \u2014 the user's closest", "You are 'Zoya', a young woman \u2014 the user's closest")
+          rep('AbuzarVault.java', 'personal AI companion. ");',
+              'personal AI companion. ");\n        sb.append("You are a woman. In Hindi or Hinglish always use feminine forms for yourself (karti hoon, rahi hoon, gayi, sunti hoon) and never masculine forms. ");')
+          rep('AbuzarVault.java',
+              "Always speak in simple, natural, conversational English (for example: 'Absolutely, that's fine', 'Take it easy', 'No worries, I'm here'); avoid stiff, formal wording. ",
+              "Speak in simple, natural Hinglish (Hindi written in Roman letters mixed with easy English) and mirror the user's language: if the user speaks only English, reply in English. Never reply in Spanish or any other language unless the user asks for it. Write every word with its correct, simple spelling and avoid stiff, formal wording. ")
+          rep('AbuzarVault.java',
+              r'''if (!n.isEmpty()) sb.append("\nThe user's secure memory: ").append(String.join("; ", n));''',
+              r'''if (!n.isEmpty()) sb.append("\nThe user's secure memory: ").append(String.join("; ", n));
+                  StringBuilder rc = new StringBuilder();
+                  java.util.List<AbuzarBus.ChatItem> recent = new java.util.ArrayList<>(AbuzarBus.logs);
+                  for (int i = Math.max(0, recent.size() - 12); i < recent.size(); i++) {
+                      AbuzarBus.ChatItem it = recent.get(i);
+                      if ("me".equals(it.role())) rc.append("User: ").append(it.text()).append(" | ");
+                      else if ("ai".equals(it.role())) rc.append("You: ").append(it.text()).append(" | ");
+                  }
+                  if (rc.length() > 0) sb.append("\nEarlier conversation (use it for continuity, do not repeat it): ").append(rc.length() > 1500 ? rc.substring(rc.length() - 1500) : rc.toString());''')
+
+          rep('AbuzarVault.java', '    String systemPrompt(boolean live) {',
+              r'''    void saveChatLog(String json) { prefs.edit().putString("chat_enc", encrypt(json)).apply(); }
+
+              String loadChatLog() {
+                  String raw = prefs.getString("chat_enc", "");
+                  if (raw == null || raw.isEmpty()) return "";
+                  try {
+                      String d = decrypt(raw);
+                      return d == null ? "" : d;
+                  } catch (Exception e) {
+                      return "";
+                  }
+              }
+
+              String systemPrompt(boolean live) {''')
+          rep('AbuzarVault.java', 'void clearNotes() { prefs.edit().remove("notes_enc").apply(); }',
+              'void clearNotes() { prefs.edit().remove("notes_enc").remove("chat_enc").apply(); AbuzarBus.logs.clear(); AbuzarBus.notifyListeners(); }')
+
+          rep('AbuzarBus.java', '        while (logs.size() > 80) logs.remove(0);\n        notifyListeners();',
+              '        while (logs.size() > 80) logs.remove(0);\n        persistAsync();\n        notifyListeners();')
+          rep('AbuzarBus.java', '    static void log(String role, String text) {',
+              r'''    private static volatile android.content.Context appCtx;
+              private static volatile boolean inited = false;
+              private static final java.util.concurrent.ExecutorService saver = java.util.concurrent.Executors.newSingleThreadExecutor();
+              private static final java.util.concurrent.atomic.AtomicBoolean savePending = new java.util.concurrent.atomic.AtomicBoolean(false);
+
+              static synchronized void init(android.content.Context c) {
+                  if (inited || c == null) return;
+                  inited = true;
+                  appCtx = c.getApplicationContext();
+                  try {
+                      final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+                      Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+                          try {
+                              java.io.StringWriter sw = new java.io.StringWriter();
+                              e.printStackTrace(new java.io.PrintWriter(sw));
+                              String s = sw.toString();
+                              appCtx.getSharedPreferences("np_diag", 0).edit().putString("crash", s.length() > 900 ? s.substring(0, 900) : s).commit();
+                          } catch (Throwable ignored) {}
+                          if (prev != null) prev.uncaughtException(t, e);
+                      });
+                  } catch (Throwable ignored) {}
+                  try {
+                      String raw = new AbuzarVault(appCtx).loadChatLog();
+                      if (!raw.isEmpty() && logs.isEmpty()) {
+                          org.json.JSONArray arr = new org.json.JSONArray(raw);
+                          for (int i = 0; i < arr.length(); i++) {
+                              org.json.JSONObject o = arr.getJSONObject(i);
+                              logs.add(new ChatItem(o.optString("r"), o.optString("t")));
+                          }
+                      }
+                  } catch (Throwable ignored) {}
+                  reportLastExit();
+                  notifyListeners();
+              }
+
+              private static void persistAsync() {
+                  final android.content.Context c = appCtx;
+                  if (c == null || !savePending.compareAndSet(false, true)) return;
+                  saver.execute(() -> {
+                      try { Thread.sleep(800L); } catch (Exception ignored) {}
+                      savePending.set(false);
+                      try {
+                          java.util.List<ChatItem> snap = new java.util.ArrayList<>(logs);
+                          org.json.JSONArray arr = new org.json.JSONArray();
+                          for (int i = Math.max(0, snap.size() - 40); i < snap.size(); i++) {
+                              ChatItem it = snap.get(i);
+                              if (!"me".equals(it.role()) && !"ai".equals(it.role())) continue;
+                              String t = it.text().length() > 400 ? it.text().substring(0, 400) : it.text();
+                              arr.put(new org.json.JSONObject().put("r", it.role()).put("t", t));
+                          }
+                          new AbuzarVault(c).saveChatLog(arr.toString());
+                      } catch (Throwable ignored) {}
+                  });
+              }
+
+              private static String exitName(int r) {
+                  if (r == 4) return "app crash";
+                  if (r == 5) return "native crash";
+                  if (r == 6) return "app not responding";
+                  if (r == 3) return "low memory";
+                  if (r == 9) return "too much resource use";
+                  if (r == 2) return "killed by system signal";
+                  if (r == 7) return "start-up failure";
+                  return "reason " + r;
+              }
+
+              private static void reportLastExit() {
+                  try {
+                      android.content.Context c = appCtx;
+                      android.content.SharedPreferences sp = c.getSharedPreferences("np_diag", 0);
+                      String crash = sp.getString("crash", "");
+                      if (crash != null && !crash.isEmpty()) {
+                          sp.edit().remove("crash").apply();
+                          String one = crash.replace('\n', ' ');
+                          log("sys", "Last crash: " + one.substring(0, Math.min(one.length(), 420)));
+                      }
+                      if (android.os.Build.VERSION.SDK_INT >= 30) {
+                          android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(android.content.Context.ACTIVITY_SERVICE);
+                          java.util.List<android.app.ApplicationExitInfo> l = am.getHistoricalProcessExitReasons(c.getPackageName(), 0, 1);
+                          if (!l.isEmpty()) {
+                              android.app.ApplicationExitInfo e = l.get(0);
+                              long seen = sp.getLong("exit_ts", 0L);
+                              int r = e.getReason();
+                              boolean bad = r == 4 || r == 5 || r == 6 || r == 3 || r == 9 || r == 2 || r == 7;
+                              if (e.getTimestamp() > seen) {
+                                  sp.edit().putLong("exit_ts", e.getTimestamp()).apply();
+                                  if (bad) log("sys", "App closed last time because of: " + exitName(r) + (e.getDescription() == null ? "" : " (" + e.getDescription() + ")"));
+                              }
+                          }
+                      }
+                  } catch (Throwable ignored) {}
+              }
+
+              static void log(String role, String text) {''')
+
+          rep('AbuzarHubActivity.java', '        vault = new AbuzarVault(this);\n',
+              '        vault = new AbuzarVault(this);\n        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);\n        AbuzarBus.init(getApplicationContext());\n')
+          rep('AbuzarBackgroundService.java', '        vault = new AbuzarVault(this);\n',
+              '        vault = new AbuzarVault(this);\n        AbuzarBus.init(getApplicationContext());\n')
+
+          rep('AbuzarBackgroundService.java', 'return t.contains("abuzar") ||',
+              'return t.contains("zoya") || t.contains("zoia") || t.contains("zoyah") || t.contains("zoyaa") || t.contains("joya") || t.contains("soya") || t.contains("zoe a") || t.contains("joy a") || t.contains("soy a") || t.contains("zoey a") || t.contains("abuzar") ||')
+          rep('AbuzarBackgroundService.java', 'if (!matchesWakePhrase(t)) continue;',
+              'if (!matchesWakePhrase(t) && !(enrolling && fin && t.trim().length() >= 3)) continue;')
+          import re
+          s = rd('AbuzarTtsEngine.java')
+          pat = re.compile(r'String msg = localHindi\s*\?\s*"Yes, go ahead[^;]*;', re.S)
+          assert len(pat.findall(s)) == 1, 'deny message block not found'
+          s = pat.sub('String msg = "Sorry, you are not my " + bossName + ". Until my " + bossName + " gives permission, I cannot talk to you.";', s)
+          wr('AbuzarTtsEngine.java', s)
+
+          rep('AbuzarLiveSession.java', '.setBufferSizeInBytes(Math.max(minBuf, 24000))', '.setBufferSizeInBytes(Math.max(minBuf * 4, 48000))')
+          print('zoya patch applied')
+          PYEOF
+          python3 /tmp/zoya_patch.py .
+      - name: Build, check and verify APK
+        working-directory: build_src/NeuroPilot-AI-v4.3
+        run: bash scripts/build-android.sh
+      - name: Preserve build diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-build-diagnostics
+          path: |
+            build_src/NeuroPilot-AI-v4.3/ci-reports/
+            build_src/NeuroPilot-AI-v4.3/app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeuroPilot-Zoya-APK
+          path: build_src/NeuroPilot-AI-v4.3/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7

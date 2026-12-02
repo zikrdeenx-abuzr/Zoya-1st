@@ -1,4 +1,4 @@
-name: Unzip & Build NeuroPilot Zoya v12.0 APK
+name: Unzip & Build NeuroPilot Zoya v12.9 APK
 
 on:
   push:
@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip Latest NeuroPilot Zoya v12.0 Project
+      - name: Unzip Latest NeuroPilot Zoya v12.9 Project
         run: |
           ls -la
           ZIP=$(ls -t *NeuroPilot*.zip | head -n1)
@@ -79,7 +79,7 @@ jobs:
           PYEOF
           python3 /tmp/cam_patch.py .
 
-      - name: Zoya v12.0 upgrades - name, memory, voice lock, clap wake
+      - name: Zoya v12.9 upgrades - name, memory, voice lock, clap wake
         working-directory: build_src/NeuroPilot-AI-v4.3
         run: |
           cat > /tmp/zoya_patch.py <<'PYEOF'
@@ -112,7 +112,7 @@ jobs:
 
           rep('AbuzarVault.java', "You are 'Abuzar' \u2014 the user's closest", "You are 'Zoya', a young woman \u2014 the user's closest")
           rep('AbuzarVault.java', 'personal AI companion. ");',
-              'personal AI companion. ");\n        sb.append("You are a woman. In Hindi or Hinglish always use feminine forms for yourself (karti hoon, rahi hoon, gayi, sunti hoon) and never masculine forms. ");')
+              'personal AI companion. ");\n        if (!"male".equalsIgnoreCase(assistantGender())) sb.append("You are a woman. In Hindi or Hinglish always use feminine forms for yourself (karti hoon, rahi hoon, gayi, sunti hoon) and never masculine forms. ");')
           rep('AbuzarVault.java',
               "Always speak in simple, natural, conversational English (for example: 'Absolutely, that's fine', 'Take it easy', 'No worries, I'm here'); avoid stiff, formal wording. ",
               "Speak in simple, natural Hinglish (Hindi written in Roman letters mixed with easy English) and mirror the user's language: if the user speaks only English, reply in English. Never reply in Spanish or any other language unless the user asks for it. Write every word with its correct, simple spelling and avoid stiff, formal wording. ")
@@ -205,7 +205,7 @@ jobs:
           wr('AbuzarTtsEngine.java', s)
 
           rep('AbuzarLiveSession.java', '.setBufferSizeInBytes(Math.max(minBuf, 24000))', '.setBufferSizeInBytes(Math.max(minBuf * 4, 48000))')
-          print('zoya v12.0 patch applied successfully')
+          print('zoya v12.9 patch applied successfully')
           PYEOF
           python3 /tmp/zoya_patch.py .
 
@@ -230,10 +230,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload NeuroPilot Zoya v12.0 APK
+      - name: Upload NeuroPilot Zoya v12.9 APK
         uses: actions/upload-artifact@v4
         with:
-          name: NeuroPilot-Zoya-v12.0-APK
+          name: NeuroPilot-Zoya-v12.9-APK
           path: build_src/NeuroPilot-AI-v4.3/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 7

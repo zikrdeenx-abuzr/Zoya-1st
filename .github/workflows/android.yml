@@ -16,10 +16,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare source directory (auto-unzip v17.1 archive)
+      - name: Prepare source directory (auto-unzip v17.1 hotfix archive)
         run: |
           set -euo pipefail
-          ZIP_FILE="$(ls -1 Zoya_v17_1*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIP_FILE="Zoya_v17_1_Maya_Voice_Hotfix.zip"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Upload $ZIP_FILE to the repository root."
+            exit 1
+          fi
           if [ -n "$ZIP_FILE" ]; then
             echo "Found archive: $ZIP_FILE — extracting cleanly into build_src..."
             rm -rf build_src
@@ -102,3 +106,4 @@ jobs:
           path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+          

@@ -1,4 +1,4 @@
-name: Build NeuroPilot Zoya v17.1 Maya Voice APK (Archive Fix)
+name: Build NeuroPilot Zoya v17.1 Maya Voice APK (JDK 21 Fix)
 
 on:
   push:
@@ -67,11 +67,11 @@ jobs:
           echo "BUILD_DIR=$BUILD_DIR" >> "$GITHUB_ENV"
           echo "Using BUILD_DIR=$BUILD_DIR"
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Accept Android SDK Licenses & Prepare SDK 35 (No setup-android@v3 bug)
         run: |
@@ -99,10 +99,18 @@ jobs:
 
       - name: Build, Verify & Package Zoya v17.1 Maya Voice APK
         run: |
+          set -euo pipefail
           cd "$BUILD_DIR"
+          mkdir -p ci-reports
+          {
+            java -version
+            javac -version
+            gradle --version
+          } 2>&1 | tee ci-reports/toolchain.log
+          [[ "$(javac -version 2>&1)" =~ ^javac[[:space:]]21([.]|$) ]] || { echo 'ERROR: JDK 21 required by MediaPipe GenAI 0.10.24'; exit 1; }
           bash scripts/test-voice-queue.sh
           bash scripts/build-android.sh
-          gradle :app:lintDebug --no-daemon --console=plain
+          gradle :app:lintDebug --no-daemon --console=plain 2>&1 | tee ci-reports/android-lint.log
 
       - name: Upload Build Diagnostics
         if: always()

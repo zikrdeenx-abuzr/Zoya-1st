@@ -1,8 +1,8 @@
-name: Build NeuroPilot Zoya v16.0 APK
+name: Build NeuroPilot Zoya Final APK
 
 on:
   push:
-    branches: [ main, master, v16-upgrade ]
+    branches: [ main, master ]
   workflow_dispatch:
 
 permissions:
@@ -16,10 +16,13 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare source directory (auto-unzip v16 archive or use unzipped root)
+      - name: Prepare source directory (auto-unzip Final archive)
         run: |
           set -euo pipefail
-          ZIP_FILE="$(ls -1 Zoya_v16*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIP_FILE="$(ls -1 Zoya_Final*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          if [ -z "$ZIP_FILE" ]; then
+            ZIP_FILE="$(ls -1 Zoya_Final*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          fi
           if [ -n "$ZIP_FILE" ]; then
             echo "Found archive: $ZIP_FILE — extracting cleanly into build_src..."
             rm -rf build_src
@@ -39,7 +42,7 @@ jobs:
           elif [ -f app/build.gradle ]; then
             BUILD_DIR="."
           else
-            echo "ERROR: Neither Zoya_v16*.zip nor app/build.gradle found in repo root."
+            echo "ERROR: Neither Zoya_Final*.zip nor app/build.gradle found in repo root."
             exit 1
           fi
           if [ -d custom_intro_videos ] && [ "$BUILD_DIR" != "." ]; then
@@ -56,7 +59,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Accept Android SDK Licenses & Prepare SDK 35
+      - name: Accept Android SDK Licenses & Prepare SDK 35 (No setup-android@v3 bug)
         run: |
           SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
           SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
@@ -80,7 +83,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Build, Verify & Package Zoya v16.0 APK
+      - name: Build, Verify & Package Zoya Final APK
         run: |
           cd "$BUILD_DIR"
           bash scripts/build-android.sh
@@ -90,14 +93,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Zoya-v16-0-build-diagnostics
+          name: Zoya-final-build-diagnostics
           path: ${{ env.BUILD_DIR }}/ci-reports/
           if-no-files-found: ignore
 
-      - name: Upload NeuroPilot Zoya v16.0 Debug APK
+      - name: Upload NeuroPilot Zoya Final APK
         uses: actions/upload-artifact@v4
         with:
-          name: NeuroPilot-Zoya-v16.0-Debug-APK
+          name: NeuroPilot-Zoya-Final-APK
           path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

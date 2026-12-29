@@ -1,4 +1,4 @@
-name: Build NeuroPilot Zoya + JARVIS v17.0 Unified APK
+name: Build NeuroPilot Zoya + JARVIS v17.6 Unified APK
 
 on:
   push:
@@ -79,7 +79,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Build, Verify & Package Zoya + JARVIS v17.0 Unified APK
+      - name: Build, Verify & Package Zoya + JARVIS v17.6 Unified APK
         run: |
           cd "$BUILD_DIR"
           bash scripts/build-android.sh
@@ -89,14 +89,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Zoya-v17-0-build-diagnostics
+          name: Zoya-v17-6-build-diagnostics
           path: ${{ env.BUILD_DIR }}/ci-reports/
           if-no-files-found: ignore
 
-      - name: Upload NeuroPilot Zoya + JARVIS v17.0 Unified Debug APK
+      - name: Upload NeuroPilot Zoya + JARVIS v17.6 Unified APK
         uses: actions/upload-artifact@v4
         with:
-          name: NeuroPilot-Zoya-JARVIS-v17.0-Unified-APK
+          name: NeuroPilot-Zoya-JARVIS-v17.6-Unified-APK
           path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

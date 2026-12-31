@@ -1,4 +1,4 @@
-name: Build NeuroPilot Zoya + JARVIS v17.6 Unified APK
+name: Build NeuroPilot Zoya + JARVIS v17.9 Ultimate Super-Agent APK
 
 on:
   push:
@@ -16,10 +16,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Prepare source directory (auto-unzip v16/v17 archive or use unzipped root)
+      - name: Prepare source directory (auto-unzip latest Zoya archive or use root)
         run: |
           set -euo pipefail
-          ZIP_FILE="$(ls -1 Zoya_v1[67]*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
+          ZIP_FILE="$(ls -1 Zoya_v1[6789]*.zip 2>/dev/null | sort -V | tail -n 1 || true)"
           if [ -n "$ZIP_FILE" ]; then
             echo "Found archive: $ZIP_FILE — extracting cleanly into build_src..."
             rm -rf build_src
@@ -39,7 +39,7 @@ jobs:
           elif [ -f app/build.gradle ]; then
             BUILD_DIR="."
           else
-            echo "ERROR: Neither Zoya_v16/17*.zip nor app/build.gradle found in repo root."
+            echo "ERROR: Neither Zoya_v16/17/18*.zip nor app/build.gradle found in repo root."
             exit 1
           fi
           if [ -d custom_intro_videos ] && [ "$BUILD_DIR" != "." ]; then
@@ -79,7 +79,13 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Build, Verify & Package Zoya + JARVIS v17.6 Unified APK
+      - name: Fetch MediaPipe Hand & Face Vision Models (Optional Auto-Bundle)
+        run: |
+          cd "$BUILD_DIR"
+          [ -f scripts/fetch-hand-model.sh ] && bash scripts/fetch-hand-model.sh || true
+          [ -f scripts/fetch-face-model.sh ] && bash scripts/fetch-face-model.sh || true
+
+      - name: Build, Verify & Package Zoya + JARVIS v17.9 Ultimate APK
         run: |
           cd "$BUILD_DIR"
           bash scripts/build-android.sh
@@ -89,14 +95,14 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: Zoya-v17-6-build-diagnostics
+          name: Zoya-v17-9-build-diagnostics
           path: ${{ env.BUILD_DIR }}/ci-reports/
           if-no-files-found: ignore
 
-      - name: Upload NeuroPilot Zoya + JARVIS v17.6 Unified APK
+      - name: Upload NeuroPilot Zoya + JARVIS v17.9 Ultimate APK
         uses: actions/upload-artifact@v4
         with:
-          name: NeuroPilot-Zoya-JARVIS-v17.6-Unified-APK
+          name: NeuroPilot-Zoya-JARVIS-v17.9-Ultimate-APK
           path: ${{ env.BUILD_DIR }}/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

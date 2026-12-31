@@ -1,0 +1,65 @@
+{
+  "rate": 24000,
+  "beats": [
+    {
+      "text": "One sec.",
+      "offset": 0,
+      "length": 27022
+    },
+    {
+      "text": "On it.",
+      "offset": 27022,
+      "length": 24306
+    },
+    {
+      "text": "Got it.",
+      "offset": 51328,
+      "length": 22428
+    },
+    {
+      "text": "Checking.",
+      "offset": 73756,
+      "length": 25986
+    },
+    {
+      "text": "Hold on.",
+      "offset": 99742,
+      "length": 28178
+    },
+    {
+      "text": "Sure.",
+      "offset": 127920,
+      "length": 20144
+    },
+    {
+      "text": "Right.",
+      "offset": 148064,
+      "length": 24152
+    },
+    {
+      "text": "Coming up.",
+      "offset": 172216,
+      "length": 28978
+    },
+    {
+      "text": "Roger.",
+      "offset": 201194,
+      "length": 25622
+    },
+    {
+      "text": "Will do.",
+      "offset": 226816,
+      "length": 29746
+    },
+    {
+      "text": "Alright.",
+      "offset": 256562,
+      "length": 25068
+    },
+    {
+      "text": "Okay, checking.",
+      "offset": 281630,
+      "length": 53258
+    }
+  ]
+}

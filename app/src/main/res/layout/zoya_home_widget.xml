@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="12dp"
+    android:background="#E606121C">
+
+    <TextView
+        android:id="@+id/zoya_widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Good Morning, Boss"
+        android:textColor="#EAF9FF"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:singleLine="true" />
+
+    <TextView
+        android:id="@+id/zoya_widget_sub"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="NeuroPilot Zoya v12.0 · 24/7 Agent"
+        android:textColor="#38BDF8"
+        android:textSize="11sp"
+        android:paddingBottom="8dp"
+        android:singleLine="true" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/zoya_widget_talk"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:background="#0E495C"
+            android:text="Talk"
+            android:textColor="#EAF9FF"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/zoya_widget_hud"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:background="#3A1058"
+            android:text="3D HUD"
+            android:textColor="#FAE8FF"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/zoya_widget_res"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="4dp"
+            android:background="#0B3F2E"
+            android:text="Research"
+            android:textColor="#D1FAE5"
+            android:textSize="11sp" />
+
+        <Button
+            android:id="@+id/zoya_widget_guard"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="1"
+            android:background="#5A101E"
+            android:text="Guard"
+            android:textColor="#FFE4E6"
+            android:textSize="11sp" />
+    </LinearLayout>
+</LinearLayout>

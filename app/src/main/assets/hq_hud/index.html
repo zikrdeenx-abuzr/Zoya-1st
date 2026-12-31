@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NeuroPilot Zoya v15.5 — 30-Agent HQ &amp; AIoT</title>
+  <link rel="stylesheet" href="neuropilot.css" />
+</head>
+<body>
+  <main class="neuropilot-shell">
+    <header class="hud-header">
+      <div class="brand-title">
+        <span id="connDot" class="brand-dot"></span>
+        <div>
+          <h1>NeuroPilot // Zoya v15.5 Ω</h1>
+          <div id="connText" class="brand-sub">Integrated On-Device Super-Boom Core</div>
+        </div>
+      </div>
+      <div class="agent-counter-bar">
+        <span id="agentCountLabel">0 / 30 AGENTS</span>
+        <div class="agent-progress-track">
+          <div id="agentProgressFill" class="agent-progress-fill" style="--progress-scale: 0;"></div>
+        </div>
+      </div>
+    </header>
+
+    <section class="core-grid">
+      <div class="glass-panel" id="section_video">
+        <div class="panel-head-row">
+          <div class="panel-label">Zoya Orb + Flowing Hologram</div>
+          <div class="mode-pills">
+            <button class="mode-pill active" data-avatar-mode="dual" type="button">Dual</button>
+            <button class="mode-pill" data-avatar-mode="hologram" type="button">Hologram</button>
+            <button class="mode-pill" data-avatar-mode="video" type="button">Video</button>
+            <button class="mode-pill" data-avatar-mode="orb" type="button">Orb</button>
+          </div>
+        </div>
+
+        <div id="avatarDualStage" class="avatar-dual-stage">
+          <div class="orb-avatar-side">
+            <div class="jarvis-orb-stage">
+              <div class="orb-ring outer"></div>
+              <div class="orb-ring"></div>
+              <button id="orbBtn" class="jarvis-orb" type="button">ZOYA</button>
+            </div>
+          </div>
+
+          <div class="visual-avatar-side">
+            <div id="visualAvatarCard" class="visual-avatar-card">
+              <span id="visualStateBadge" class="video-badge">HOLOGRAM LIVE</span>
+              <canvas id="zoyaHologramCanvas" class="hologram-canvas" width="470" height="836"></canvas>
+              <video id="zoyaAvatarVideo" class="zoya-video-el" autoplay loop muted playsinline preload="metadata"></video>
+              <div id="videoPlaceholder" class="video-placeholder hidden">
+                <div class="video-placeholder-icon">&#9654;</div>
+                <strong>Custom Video Mode</strong>
+                <span>Phone se Video chunein ya videos/ folder mein zoya_idle.mp4 save karein</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="holoSlidersBar" class="holo-sliders-bar">
+          <label class="holo-slider-item">
+            <span>Strength</span>
+            <input id="holoAmpInput" type="range" min="0" max="2" step="0.05" value="1" />
+          </label>
+          <label class="holo-slider-item">
+            <span>Speed</span>
+            <input id="holoSpdInput" type="range" min="0" max="3" step="0.05" value="1" />
+          </label>
+        </div>
+
+        <div id="videoControlsBar" class="video-controls-bar hidden">
+          <select id="videoSelect" class="hud-select" aria-label="Select Avatar Video"></select>
+          <button id="pickPhoneVideoBtn" class="hud-btn-sm" type="button">Phone se Video</button>
+          <button id="toggleVideoMuteBtn" class="hud-btn-sm" type="button">Muted</button>
+          <input id="phoneVideoInput" class="hidden-file-input" type="file" accept="video/*" />
+        </div>
+
+        <div id="liveTranscript" class="live-transcript"></div>
+        <div class="voice-wave" id="voiceWave">
+          <span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="command-row">
+          <input id="cmdInput" class="hud-input" type="text" placeholder="Command bolo ya likho (Wi-Fi, Time, Lights on, Agents, NEET)..." />
+          <button id="sendCmdBtn" class="hud-btn primary" type="button">Send</button>
+        </div>
+        <div id="terminalLog" class="terminal-log"></div>
+      </div>
+
+      <div class="glass-panel" id="section_aiot">
+        <div class="panel-label">AIoT &amp; Native Android Controls</div>
+        <div class="control-grid">
+          <button class="toggle-tile" data-iot="room_lights" data-state="off" type="button">
+            <span>AIoT Smart Light</span>
+            <strong id="state_room_lights">OFF</strong>
+          </button>
+          <button class="toggle-tile active" data-iot="main_door_lock" data-state="locked" type="button">
+            <span>Smart Door Lock</span>
+            <strong id="state_main_door_lock">LOCKED</strong>
+          </button>
+          <button class="toggle-tile" data-iot="smart_plug_1" data-state="off" type="button">
+            <span>Smart Plug 01</span>
+            <strong id="state_smart_plug_1">OFF</strong>
+          </button>
+          <button class="toggle-tile" id="neetQuizBtn" type="button">
+            <span>Instant Offline Study</span>
+            <strong>NEET 2027 Quiz</strong>
+          </button>
+          <button class="toggle-tile" data-native="wifi" type="button">
+            <span>Android Instant</span>
+            <strong>Wi-Fi Settings</strong>
+          </button>
+          <button class="toggle-tile" data-native="bluetooth" type="button">
+            <span>Android Instant</span>
+            <strong>Bluetooth / Watch</strong>
+          </button>
+        </div>
+
+        <div class="single-cmd-deck" id="singleCmdDeck">
+          <div class="panel-label" style="margin-bottom:0.2rem;color:#38bdf8;">Single-Command Phone Controller (1-Tap Atomic Engine)</div>
+          <div class="single-cmd-row">
+            <input id="ytQuickQuery" class="hud-input" type="text" placeholder="Song / Video (e.g. Honey Singh)" value="Honey Singh" />
+            <input id="ytQuickSec" class="hud-input" type="number" min="0" max="3600" value="49" placeholder="Sec" />
+            <button id="ytQuickGoBtn" class="hud-btn primary" type="button">YT Play</button>
+          </div>
+          <div class="preset-chip-grid">
+            <button class="preset-chip hot" data-compound="YouTube par Honey Singh ka music play karo 49 second ki timing par skip karo aur play karo" type="button">YT Honey Singh @ 49s</button>
+            <button class="preset-chip" data-compound="Local phone mein music play karo 49 second par skip karo" type="button">Local Music @ 49s</button>
+            <button class="preset-chip" data-compound="Wi-Fi on karo aur brightness 80% karo aur volume 70% karo" type="button">Wi-Fi + 80% Bright + 70% Vol</button>
+            <button class="preset-chip" data-compound="Torch on karo aur Bluetooth on karo" type="button">Torch + Bluetooth ON</button>
+            <button class="preset-chip" data-compound="Dark mode on karo aur Battery saver on karo" type="button">Dark + Battery Saver</button>
+            <button class="preset-chip" data-compound="Skip ad" type="button">Skip YT Ad</button>
+          </div>
+          <div id="phone-control-status" role="status" aria-live="polite" data-state="idle">idle — Verified Phone Controller ready.</div>
+        </div>
+
+        <div class="panel-label">Optional PC Backend Hub Endpoint (HTTPS)</div>
+        <div class="server-bar">
+          <input id="backendUrlInput" class="hud-input" type="text" value="https://192.168.1.50:8000" />
+          <button id="saveServerBtn" class="hud-btn" type="button">Connect</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="glass-panel" id="section_hq">
+      <div class="hq-toolbar">
+        <div>
+          <div class="panel-label" style="margin-bottom: 0.15rem;">Brand Brain &rarr; 30-Agent Social Media HQ</div>
+          <div class="brand-sub">Parallel Execution Pipeline (6 Departments &times; 5 Agents)</div>
+        </div>
+        <div class="command-row" style="margin-top: 0;">
+          <input id="nicheInput" class="hud-input" type="text" value="AI &amp; Space Tech" style="min-width: 160px;" />
+          <button id="runPipelineBtn" class="hud-btn primary" type="button">Launch 30-Agent HQ</button>
+        </div>
+      </div>
+
+      <div class="hq-grid">
+        <article class="dept-card" data-dept="trend" id="dept_trend">
+          <div class="dept-head">
+            <h3>01. Trend Scout</h3>
+            <span class="dept-status" id="status_trend">STANDBY</span>
+          </div>
+          <p class="dept-summary" id="summary_trend">Google Trends, Reddit, YouTube, Keywords &amp; Topic Ranking.</p>
+          <div class="hex-badge-row">
+            <div class="hex-agent">GT</div>
+            <div class="hex-agent">RD</div>
+            <div class="hex-agent">YT</div>
+            <div class="hex-agent">KW</div>
+            <div class="hex-agent">TR</div>
+          </div>
+        </article>
+
+        <article class="dept-card" data-dept="rival" id="dept_rival">
+          <div class="dept-head">
+            <h3>02. Rival Radar</h3>
+            <span class="dept-status" id="status_rival">STANDBY</span>
+          </div>
+          <div class="rival-radar-scope"><div class="radar-sweep"></div></div>
+          <p class="dept-summary" id="summary_rival">24h Watcher, View Counter, Winner Picker &amp; Format Decoder.</p>
+          <div class="hex-badge-row">
+            <div class="hex-agent">PT</div>
+            <div class="hex-agent">24H</div>
+            <div class="hex-agent">VC</div>
+            <div class="hex-agent">WP</div>
+            <div class="hex-agent">FD</div>
+          </div>
+        </article>
+
+        <article class="dept-card" data-dept="script" id="dept_script">
+          <div class="dept-head">
+            <h3>03. Script Studio</h3>
+            <span class="dept-status" id="status_script">STANDBY</span>
+          </div>
+          <p class="dept-summary" id="summary_script">Style Learner (Hinglish), Hook Maker/Judge, Script &amp; Fact Check.</p>
+          <div class="hex-badge-row">
+            <div class="hex-agent">SL</div>
+            <div class="hex-agent">HM</div>
+            <div class="hex-agent">HJ</div>
+            <div class="hex-agent">SW</div>
+            <div class="hex-agent">FC</div>
+          </div>
+        </article>
+
+        <article class="dept-card" data-dept="avatar" id="dept_avatar">
+          <div class="dept-head">
+            <h3>04. Avatar Studio</h3>
+            <span class="dept-status" id="status_avatar">STANDBY</span>
+          </div>
+          <p class="dept-summary" id="summary_avatar">468-pt Face Map, Voice Clone, Lip Sync, Scene Builder &amp; B-Roll.</p>
+          <div class="hex-badge-row">
+            <div class="hex-agent">AM</div>
+            <div class="hex-agent">VC</div>
+            <div class="hex-agent">LS</div>
+            <div class="hex-agent">SB</div>
+            <div class="hex-agent">BR</div>
+          </div>
+        </article>
+
+        <article class="dept-card" data-dept="edit" id="dept_edit">
+          <div class="dept-head">
+            <h3>05. Edit Room</h3>
+            <span class="dept-status" id="status_edit">STANDBY</span>
+          </div>
+          <p class="dept-summary" id="summary_edit">Cut Silences, Word-by-Word Kinetic Captions, Motion, SFX &amp; Render.</p>
+          <div class="hex-badge-row">
+            <div class="hex-agent">CT</div>
+            <div class="hex-agent">CP</div>
+            <div class="hex-agent">MT</div>
+            <div class="hex-agent">SD</div>
+            <div class="hex-agent">RN</div>
+          </div>
+        </article>
+
+        <article class="dept-card" data-dept="publish" id="dept_publish">
+          <div class="dept-head">
+            <h3>06. Publish Desk</h3>
+            <span class="dept-status" id="status_publish">STANDBY</span>
+          </div>
+          <p class="dept-summary" id="summary_publish">WhatsApp 1-Tap Preview, Feedback Fixer, Scheduler &amp; 6-Platform Uploader.</p>
+          <div class="hex-badge-row">
+            <div class="hex-agent">PR</div>
+            <div class="hex-agent">FF</div>
+            <div class="hex-agent">SC</div>
+            <div class="hex-agent">UP</div>
+            <div class="hex-agent">RT</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="whatsapp-approval-card" id="approvalDeck">
+      <div class="panel-label" style="color: var(--emerald-approve); margin-bottom: 0;">Publish Desk // 1-Tap Approval Deck</div>
+      <div class="approval-meta" id="approvalMeta">No pending render job yet. Launch the 30-Agent HQ pipeline to generate a preview packet.</div>
+      <div class="approval-actions">
+        <button id="approveBtn" class="btn-approve" type="button">Approve &amp; Auto-Publish (6 Platforms)</button>
+        <button id="requestEditBtn" class="btn-edit" type="button">Send to Feedback Fixer</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="../zoya_image_data.js"></script>
+  <script src="hologram.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+const {test} = require('node:test');
+const assert = require('node:assert/strict');
+const {validatePayment} = require('../../app/src/main/assets/securepay/payment.js');
+const base = {name:'Brother',vpa:'sample@bank',amount:'500',note:''};
+test('normalizes rupees to 2 decimal places',()=>assert.equal(validatePayment(base).amount,'500.00'));
+test('exact paise',()=>assert.equal(validatePayment({...base,amount:'0.01'}).amount,'0.01'));
+test('upper bound',()=>assert.equal(validatePayment({...base,amount:'10000'}).amount,'10000.00'));
+for(const amount of ['0','-1','10000.01','1e2','NaN','1.001','1,000','+1','1.']) test(`reject amount ${amount}`,()=>assert.throws(()=>validatePayment({...base,amount})));
+for(const vpa of ['','a@','a@b@c','a&am=5@b','a b@c']) test(`reject VPA ${vpa}`,()=>assert.throws(()=>validatePayment({...base,vpa})));
+test('reject bidi spoofing',()=>assert.throws(()=>validatePayment({...base,name:'x\u202eabc'})));
+test('reject empty name',()=>assert.throws(()=>validatePayment({...base,name:' '})));

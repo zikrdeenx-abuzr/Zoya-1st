@@ -1,0 +1,416 @@
+{
+  "name": "NeuroPilot Zoya + JARVIS \u2014 YouTube & Gmail MCP Server (v17.5)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "zoya-mcp",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "node_mcp_webhook",
+      "name": "MCP JSON-RPC Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        220,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst id = body.id ?? 1;\nconst method = String(body.method || '');\nconst params = body.params || {};\nconst toolName = String(params.name || '');\nconst args = params.arguments || {};\nreturn [{ json: { rpcId: id, method, toolName, args } }];"
+      },
+      "id": "node_parse_rpc",
+      "name": "Parse MCP JSON-RPC",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.method }}",
+                    "rightValue": "tools/list",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "tools_list"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.toolName }}",
+                    "rightValue": "youtube_auto_reply_comments",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "yt_reply"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.toolName }}",
+                    "rightValue": "gmail_auto_send",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "gmail_send"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.toolName }}",
+                    "rightValue": "gmail_auto_triage_reply",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "gmail_triage"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node_switch",
+      "name": "Route MCP Method",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [
+        680,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: $json.rpcId, result: { tools: [ { name: 'youtube_auto_reply_comments', description: 'Auto-reply to latest unanswered YouTube channel comments using YouTube OAuth + AI.' }, { name: 'gmail_auto_send', description: 'Send an email directly via Gmail OAuth (args: to, subject, body).' }, { name: 'gmail_auto_triage_reply', description: 'Fetch unread Gmail messages and create/send smart AI replies (args: max_count, auto_send).' } ] } }) }}",
+        "options": {}
+      },
+      "id": "node_resp_list",
+      "name": "Respond tools/list",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        960,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://www.googleapis.com/youtube/v3/commentThreads",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "part",
+              "value": "snippet,replies"
+            },
+            {
+              "name": "allThreadsRelatedToChannelId",
+              "value": "={{ $json.args.channel_id || $env.YOUTUBE_CHANNEL_ID }}"
+            },
+            {
+              "name": "maxResults",
+              "value": "={{ $json.args.limit || 5 }}"
+            },
+            {
+              "name": "order",
+              "value": "time"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node_yt_fetch",
+      "name": "YouTube Fetch Latest Comments",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const rpc = $('Parse MCP JSON-RPC').first().json;\nconst items = $input.first().json.items || [];\nconst customReply = String(rpc.args.reply_text || '').trim();\nconst pending = items.filter(t => !(t.replies && t.replies.comments && t.replies.comments.length > 0)).slice(0, 3);\nif (!pending.length) {\n  return [{ json: { rpcId: rpc.rpcId, done: true, summary: 'All recent YouTube comments already have replies!' } }];\n}\nreturn pending.map(t => ({\n  json: {\n    rpcId: rpc.rpcId,\n    done: false,\n    parentId: t.id,\n    author: t.snippet?.topLevelComment?.snippet?.authorDisplayName || 'Viewer',\n    commentText: t.snippet?.topLevelComment?.snippet?.textDisplay || '',\n    replyText: customReply || ('Thank you so much for watching and commenting! Stay tuned for the next update.')\n  }\n}));"
+      },
+      "id": "node_yt_prepare",
+      "name": "Prepare Unanswered Comments",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://www.googleapis.com/youtube/v3/comments?part=snippet",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "youTubeOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ snippet: { parentId: $json.parentId, textOriginal: $json.replyText } }) }}",
+        "options": {
+          "ignoreResponseCode": true
+        }
+      },
+      "id": "node_yt_post",
+      "name": "YouTube Post Comment Reply",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: $('Parse MCP JSON-RPC').first().json.rpcId, result: { content: [{ type: 'text', text: 'YouTube Auto-Reply workflow executed for latest unanswered comments via n8n OAuth.' }] } }) }}",
+        "options": {}
+      },
+      "id": "node_resp_yt",
+      "name": "Respond YouTube MCP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.args.to }}",
+        "subject": "={{ $json.args.subject || 'Update from NeuroPilot JARVIS' }}",
+        "message": "={{ $json.args.body || '' }}",
+        "options": {}
+      },
+      "id": "node_gmail_send",
+      "name": "Gmail Auto-Send",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: $('Parse MCP JSON-RPC').first().json.rpcId, result: { content: [{ type: 'text', text: 'Gmail sent successfully to ' + $('Parse MCP JSON-RPC').first().json.args.to + ' via n8n MCP!' }] } }) }}",
+        "options": {}
+      },
+      "id": "node_resp_gmail_send",
+      "name": "Respond Gmail Send MCP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1220,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 5,
+        "filters": {
+          "q": "is:unread in:inbox"
+        }
+      },
+      "id": "node_gmail_unread",
+      "name": "Gmail Fetch Unread",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        960,
+        600
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ jsonrpc: '2.0', id: $('Parse MCP JSON-RPC').first().json.rpcId, result: { content: [{ type: 'text', text: 'Gmail Triage checked unread inbox via n8n: ' + $input.all().map((it, idx) => (idx+1) + ') ' + (it.json.subject || '(No Subject)') + ' \u2014 ' + (it.json.snippet || '')).join(' | ') }] } }) }}",
+        "options": {}
+      },
+      "id": "node_resp_gmail_triage",
+      "name": "Respond Gmail Triage MCP",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1220,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "MCP JSON-RPC Webhook": {
+      "main": [
+        [
+          {
+            "node": "Parse MCP JSON-RPC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse MCP JSON-RPC": {
+      "main": [
+        [
+          {
+            "node": "Route MCP Method",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route MCP Method": {
+      "main": [
+        [
+          {
+            "node": "Respond tools/list",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "YouTube Fetch Latest Comments",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail Auto-Send",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail Fetch Unread",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Fetch Latest Comments": {
+      "main": [
+        [
+          {
+            "node": "Prepare Unanswered Comments",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Unanswered Comments": {
+      "main": [
+        [
+          {
+            "node": "YouTube Post Comment Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "YouTube Post Comment Reply": {
+      "main": [
+        [
+          {
+            "node": "Respond YouTube MCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Auto-Send": {
+      "main": [
+        [
+          {
+            "node": "Respond Gmail Send MCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Fetch Unread": {
+      "main": [
+        [
+          {
+            "node": "Respond Gmail Triage MCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

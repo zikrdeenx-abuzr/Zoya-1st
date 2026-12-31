@@ -1,0 +1,172 @@
+plugins { id 'java-library' }
+java { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+tasks.register('checkCommands', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.CommandTest'
+}
+check.dependsOn checkCommands
+tasks.register('checkCallPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.CallPolicyTest'
+}
+check.dependsOn checkCallPolicy
+tasks.register('checkMessagePolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.MessagePolicyTest'
+}
+check.dependsOn checkMessagePolicy
+tasks.register('checkGmailPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.GmailPolicyTest'
+}
+check.dependsOn checkGmailPolicy
+tasks.register('checkBrainPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.BrainPolicyTest'
+}
+check.dependsOn checkBrainPolicy
+tasks.register('checkVoiceSession', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.VoiceSessionTest'
+}
+check.dependsOn checkVoiceSession
+tasks.register('checkGesturePolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.GesturePolicyTest'
+}
+check.dependsOn checkGesturePolicy
+tasks.register('checkEyePolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.EyePolicyTest'
+}
+check.dependsOn checkEyePolicy
+tasks.register('checkRemotePolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.RemotePolicyTest'
+}
+check.dependsOn checkRemotePolicy
+tasks.register('checkIntegrationPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.IntegrationPolicyTest'
+}
+check.dependsOn checkIntegrationPolicy
+tasks.register('checkMemoryPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.MemoryPolicyTest'
+}
+check.dependsOn checkMemoryPolicy
+
+tasks.register('checkContextPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.ContextPolicyTest'
+}
+check.dependsOn checkContextPolicy
+
+tasks.register('checkAgentPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.AgentPolicyTest'
+}
+check.dependsOn checkAgentPolicy
+
+tasks.register('checkConversationPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.ConversationPolicyTest'
+}
+check.dependsOn checkConversationPolicy
+
+tasks.register('checkFusionPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.FusionPolicyTest'
+}
+check.dependsOn checkFusionPolicy
+
+tasks.register('checkSecretaryPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.SecretaryPolicyTest'
+}
+check.dependsOn checkSecretaryPolicy
+
+tasks.register('checkAutomationPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.AutomationPolicyTest'
+}
+check.dependsOn checkAutomationPolicy
+
+tasks.register('checkHealthPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.HealthPolicyTest'
+}
+check.dependsOn checkHealthPolicy
+
+tasks.register('checkDashboardPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.DashboardPolicyTest'
+}
+check.dependsOn checkDashboardPolicy
+tasks.register('checkAuditPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.AuditPolicyTest'
+}
+check.dependsOn checkAuditPolicy
+
+tasks.register('checkHybridPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.HybridPolicyTest'
+}
+check.dependsOn checkHybridPolicy
+
+tasks.register('checkPersonalizationPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.PersonalizationPolicyTest'
+}
+check.dependsOn checkPersonalizationPolicy
+
+tasks.register('checkVisionPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.VisionPolicyTest'
+}
+check.dependsOn checkVisionPolicy
+
+tasks.register('checkFusionWindow', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.FusionWindowTest'
+}
+check.dependsOn checkFusionWindow
+
+tasks.register('checkPaymentPolicy', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.PaymentPolicyTest'
+}
+check.dependsOn checkPaymentPolicy
+
+tasks.register('checkRepairCore', JavaExec) {
+    dependsOn testClasses
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.neuropilot.core.RepairCoreTest'
+}
+check.dependsOn checkRepairCore

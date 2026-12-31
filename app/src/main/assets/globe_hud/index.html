@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>NeuroPilot JARVIS</title>
+<style>
+:root{--bg:#03060C;--c:#38BDF8;--g:#FBBF24;--e:#34D399;--t:#EAF6FF}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--t);font:13px system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+.p{background:rgba(9,18,32,.8);border:1px solid #38bdf833;border-radius:14px}
+#top{position:fixed;top:calc(8px + env(safe-area-inset-top));left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;padding:6px 10px}
+button{background:#0b1a2e;color:var(--t);border:1px solid #38bdf855;border-radius:20px;padding:7px 11px;font:inherit;white-space:nowrap}
+button.on{background:var(--c);color:#03060C}
+#ui{position:fixed;left:0;right:0;bottom:0;padding:6px 8px calc(8px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:6px}
+.row{display:flex;gap:6px;overflow-x:auto;flex:none}
+#dock button{flex:1;padding:7px 4px;font-size:11px}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+#cards div{padding:7px;min-width:0}
+small{display:block;color:#8fb3cc;font-size:10px}
+b{color:var(--e);font-size:13px}
+#brief{padding:9px}
+#title{color:var(--g);font-weight:600}
+#text{max-height:13vh;overflow:auto;line-height:1.45;margin:4px 0 6px;white-space:pre-line}
+input{flex:1;min-width:0;background:#08111f;color:var(--t);border:1px solid #38bdf855;border-radius:20px;padding:8px 12px;font:inherit}
+.hide #drawer{display:none}
+.cine #ui,.cine #top{display:none}
+#drawer{display:flex;flex-direction:column;gap:6px}
+#mic{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;background:linear-gradient(135deg,#0c2240,#103358);border:1.5px solid #38bdf8aa;box-shadow:0 0 12px rgba(56,189,248,.32),inset 0 1px 0 rgba(255,255,255,.15);transition:all .2s ease}
+#mic svg{width:15px;height:15px;flex:none;fill:currentColor}
+#mic .cap-bars{display:inline-flex;align-items:center;gap:2px;height:14px}
+#mic .cap-bars i{display:block;width:2.5px;height:5px;border-radius:99px;background:var(--c);transition:height .15s}
+#mic.on{background:linear-gradient(135deg,#0ea5e9,#34d399);color:#03060C;border-color:#eaf6ff;box-shadow:0 0 18px rgba(52,211,153,.7)}
+#mic.on .cap-bars i{background:#03060C;animation:capWave .75s ease-in-out infinite}
+#mic.on .cap-bars i:nth-child(2){animation-delay:.12s}
+#mic.on .cap-bars i:nth-child(3){animation-delay:.24s}
+#mic.on .cap-bars i:nth-child(4){animation-delay:.36s}
+#mic.barge{background:linear-gradient(135deg,#f59e0b,#38bdf8);color:#03060C;box-shadow:0 0 20px rgba(251,191,36,.85)}
+@keyframes capWave{0%,100%{height:4px}50%{height:14px}}
+</style></head><body>
+<canvas id="gl"></canvas><canvas id="c"></canvas>
+<div id="top" class="p"><div><b id="scale">EARTH</b><small id="info"></small></div><button id="glow">Glow: STUDIO</button></div>
+<div id="ui">
+<div class="row" id="chips"></div>
+<div class="row" id="dock"></div>
+<div class="row" style="align-items:center"><button id="play">⏸ Pause</button><input id="spd" type="range" min="0.25" max="8" step="0.25" value="2" aria-label="Speed"><b id="rate">2x</b></div>
+<div class="row"><button id="loc">📍 My Location</button><button id="reset">Reset view</button><button id="cine">🎬 Cinema</button><button id="qual">Quality: Auto</button><button id="dup" class="on">🔊 Duplex</button><button id="wake">🎙️ Wake</button><button id="stats">⚡ Stats</button></div>
+<input id="tl" type="range" min="-1" max="0.999" step="0.001" aria-label="Eclipse timeline" style="display:none;flex:none;width:100%">
+<button id="tog">Hide ▾</button>
+<div id="drawer">
+<div id="cards"></div>
+<div id="brief" class="p"><div id="title">JARVIS</div><div id="text">किसी शहर, ग्रह या बुलबुले पर टैप करें।</div><button id="save">Save → _research/</button></div>
+<div class="row"><input id="q" placeholder="Ask JARVIS about Earth, Country, Solar System…"><button id="mic" aria-label="Voice Capsule"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg><span class="cap-bars"><i></i><i></i><i></i><i></i></span><span id="mic-lbl">Voice</span></button><button id="ask">Ask</button></div>
+</div></div>
+<script>
+"use strict";
+const $=i=>document.getElementById(i),R=Math.PI/180,TAU=Math.PI*2;
+const cv=$("c"),x=cv.getContext("2d"),glc=$("gl"),gl=glc.getContext("webgl");
+let W,H,D,mode="earth",la=22*R,lo=78*R,fly=null,zoom={earth:1,solar:1,galaxy:1,universe:1,multiverse:1},rx=.5,ry=0,glow=1,speed=1,days=(Date.now()-Date.UTC(2000,0,1,12))/864e5,fade=0,hits=[],sel=null,planet=null,T=0;
+const bridge=(f,...a)=>{try{if(window.NeuroPilot&&NeuroPilot[f]){NeuroPilot[f](...a);return true}}catch(e){console.warn(e)}return false};
+function brief(t,s){$("title").textContent=t;$("text").textContent=s}
+function cards(a){$("cards").replaceChildren(...a.map(([k,v])=>{const d=document.createElement("div");d.className="p";const s=document.createElement("small"),b=document.createElement("b");s.textContent=k;b.textContent=v;d.append(s,b);return d}))}
+
+/* name,lat,lon,timezone,country facts */
+const CITY=[["Rampur HQ",28.81,79.03,"Asia/Kolkata","India · राजधानी New Delhi · मुद्रा INR"],["New Delhi",28.61,77.21,"Asia/Kolkata","India · राजधानी New Delhi · मुद्रा INR"],["Mumbai",19.08,72.88,"Asia/Kolkata","India की वित्तीय राजधानी · INR"],["Dubai",25.2,55.27,"Asia/Dubai","UAE · राजधानी Abu Dhabi · AED"],["London",51.5,-.12,"Europe/London","United Kingdom · GBP"],["Tokyo",35.68,139.69,"Asia/Tokyo","Japan · JPY"],["New York",40.71,-74,"America/New_York","USA · राजधानी Washington DC · USD"],["Washington DC",38.9,-77.04,"America/New_York","USA की राजधानी · USD"],["Beijing",39.9,116.4,"Asia/Shanghai","China · CNY"],["Berlin",52.52,13.4,"Europe/Berlin","Germany · EUR"],["Makkah",21.42,39.83,"Asia/Riyadh","Saudi Arabia · SAR"],["Karachi",24.86,67.01,"Asia/Karachi","Pakistan · PKR"],["Moscow",55.75,37.62,"Europe/Moscow","Russia · RUB"],["Cairo",30.04,31.24,"Africa/Cairo","Egypt · EGP"],["Sydney",-33.87,151.21,"Australia/Sydney","Australia · AUD"],["Sao Paulo",-23.55,-46.63,"America/Sao_Paulo","Brazil · BRL"]];
+function pick(c){sel=c;zt=1.45;beep();fly=[c[1]*R,c[2]*R];let tm="";try{tm=new Date().toLocaleTimeString("en-IN",{timeZone:c[3]})}catch(e){}
+ brief(c[0],c[4]+"\nLocal time: "+tm);cards([["Weather","…"],["US AQI / PM2.5","…"],["Wind / Humidity","…"]]);
+ appIntel=false;bridge("fetchGlobeIntel",c[1],c[2],c[0]);live(c)}
+const get=u=>fetch(u).then(r=>{if(!r.ok)throw r.status;return r.json()});
+function live(c){const p="?latitude="+c[1]+"&longitude="+c[2]+"&current=";
+ Promise.all([get("https://api.open-meteo.com/v1/forecast"+p+"temperature_2m,relative_humidity_2m,wind_speed_10m"),get("https://air-quality-api.open-meteo.com/v1/air-quality"+p+"us_aqi,pm2_5")]).then(([w,a])=>{if(sel!==c||appIntel)return;const m=w.current,q=a.current;
+  cards([["Weather · live",m.temperature_2m+"°C"],["US AQI / PM2.5",q.us_aqi+" / "+q.pm2_5],["Wind / Humidity",m.wind_speed_10m+" km/h · "+m.relative_humidity_2m+"%"]]);$("text").textContent+="\nSource: Open-Meteo"}).catch(()=>{if(sel!==c||appIntel)return;cards([["Weather","—"],["AQI","—"],["Wind","—"]]);$("text").textContent+="\nLive data नहीं मिला। इंटरनेट जाँचें।"})}
+let quakes=[],bh=false,ec=0,iss=null,zt=0,ac=null;
+function beep(){try{ac=ac||new AudioContext();const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(520,ac.currentTime);o.frequency.exponentialRampToValueAtTime(1100,ac.currentTime+.12);g.gain.setValueAtTime(.05,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.18);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.2)}catch(e){}}
+function pollISS(){if(document.hidden||mode!="earth")return;get("https://api.wheretheiss.at/v1/satellites/25544").then(d=>iss=d).catch(()=>iss=null)}
+setInterval(pollISS,1e4);setTimeout(pollISS,500);
+function sun(X,Y,r,white){const col=white?"200,220,255":"255,190,70",G=[.6,1,1.35][glow];x.save();x.globalCompositeOperation="lighter";
+ let g=x.createRadialGradient(X,Y,r*.8,X,Y,r*3.2);g.addColorStop(0,"rgba("+col+","+.55*G+")");g.addColorStop(.3,"rgba("+col+","+.16*G+")");g.addColorStop(1,"rgba("+col+",0)");x.fillStyle=g;x.beginPath();x.arc(X,Y,r*3.2,0,TAU);x.fill();
+ for(let i=0;i<72;i++){const an=i*TAU/72+T*.02+rnd(i)*.08,len=r*(1.5+rnd(i+2)*(white?2.6:1.9)+.25*Math.sin(T*2+i*1.7)),w=.012+rnd(i+4)*.025;x.fillStyle="rgba("+col+","+(.05+rnd(i+6)*.12)*G+")";x.beginPath();x.moveTo(X+Math.cos(an-w)*r,Y+Math.sin(an-w)*r);x.lineTo(X+Math.cos(an)*len,Y+Math.sin(an)*len);x.lineTo(X+Math.cos(an+w)*r,Y+Math.sin(an+w)*r);x.fill()}x.restore();
+ if(white)return;g=x.createRadialGradient(X,Y,0,X,Y,r);g.addColorStop(0,"#fffdf0");g.addColorStop(.6,"#ffe08a");g.addColorStop(.9,"#ffae2b");g.addColorStop(1,"#e8650f");dot(X,Y,r,g);
+ x.strokeStyle="rgba(255,120,50,.8)";x.lineWidth=Math.max(1,r*.04);for(let i=0;i<4;i++){const an=i*1.7+T*.05;x.beginPath();x.arc(X+Math.cos(an)*r,Y+Math.sin(an)*r,r*(.1+.05*Math.sin(T+i)),an-1.8,an+1.8);x.stroke()}}
+const MOON=(()=>{const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d"),f=(X,Y,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(X,Y,r,0,7);g.fill()},q=i=>{const v=Math.sin(i*127.1)*43758.5;return v-Math.floor(v)};
+ g.beginPath();g.arc(128,128,128,0,7);g.clip();f(128,128,128,"#b9bcc0");
+ for(let i=0;i<70;i++)f(45+q(i)*130,35+q(i+99)*120,6+q(i+7)*24,"rgba(70,74,84,.13)");
+ for(let i=0;i<420;i++){const X=q(i+300)*256,Y=q(i+800)*256,r=1+Math.pow(q(i+1300),5)*17;f(X-r*.18,Y-r*.18,r,"rgba(245,245,240,.22)");f(X+r*.12,Y+r*.12,r*.85,"rgba(60,62,70,.25)")}
+ const l=g.createRadialGradient(100,95,20,128,128,130);l.addColorStop(0,"rgba(0,0,0,0)");l.addColorStop(1,"rgba(0,0,0,.6)");f(128,128,128,l);return c})();
+function eclipse(cx,cy,r){const top=62,A=H-$("ui").offsetHeight-top,S=Math.min(W*.13,A*.13)*zoom.solar,y1=top+A*.22,y2=top+A*.68,u=(ph%2)-1,solarE=ec==1;
+ for(let i=0;i<160;i++)dot(rnd(i+40)*W,rnd(i+77)*H,rnd(i+3)*.8,"#cfe0ff77");
+ const k=Math.max(.06,Math.min(.9,.32+(rx-.5)*.6)),o=W*.2,an=(solarE?Math.PI:0)+u*1.6;
+ const P3=(dx,dy)=>[W/2+dx*Math.cos(ry)-dy*Math.sin(ry),y1+(dx*Math.sin(ry)+dy*Math.cos(ry))*k];
+ const Su=P3(-W*.34,0),E=P3(W*.14,0),M=P3(W*.14+Math.cos(an)*o,Math.sin(an)*o);
+ x.strokeStyle="#38bdf855";x.lineWidth=1;x.beginPath();for(let i=0;i<=60;i++){const[a,b]=P3(W*.14+Math.cos(i/60*TAU)*o,Math.sin(i/60*TAU)*o);x.lineTo(a,b)}x.stroke();
+ const cone=(p,q,w1,w2)=>{const d=Math.hypot(q[0]-p[0],q[1]-p[1])||1,nx=-(q[1]-p[1])/d,ny=(q[0]-p[0])/d;x.fillStyle="rgba(60,35,110,.55)";x.beginPath();x.moveTo(p[0]+nx*w1,p[1]+ny*w1);x.lineTo(q[0]+nx*w2,q[1]+ny*w2);x.lineTo(q[0]-nx*w2,q[1]-ny*w2);x.lineTo(p[0]-nx*w1,p[1]-ny*w1);x.fill()};
+ [[Su,()=>{sun(Su[0],Su[1],W*.055);label("Sun",Su[0]-10,Su[1]+W*.055+16)}],
+  [E,()=>{if(!solarE){const d=Math.hypot(E[0]-Su[0],E[1]-Su[1])||1;cone(E,[E[0]+(E[0]-Su[0])/d*W*.34,E[1]+(E[1]-Su[1])/d*W*.34],13,4)}ball(E[0],E[1],13,"#38BDF8",Math.atan2(E[1]-Su[1],E[0]-Su[0]));label("Earth",E[0]-14,E[1]+28)}],
+  [M,()=>{if(solarE)cone(M,E,5,1);x.drawImage(MOON,M[0]-6,M[1]-6,12,12);label("Moon",M[0]-14,M[1]-11)}]].sort((a,b)=>a[0][1]-b[0][1]).forEach(a=>a[1]());
+ const ca=Math.cos(ry),sa=Math.sin(ry);
+ const moon=(X,Y,z)=>{x.save();x.translate(X,Y);x.rotate(ry);x.drawImage(MOON,-z,-z,z*2,z*2);x.restore()};
+ let t;if(solarE){const off=u*S*3,X=cx+off*ca,Y=y2+off*sa,d=Math.abs(u)*3,tot=d<.09;
+  x.fillStyle="rgba(0,0,0,"+Math.max(0,1-d)*.5+")";x.fillRect(0,y2-S*2.5,W,S*5);
+  if(tot)sun(cx,y2,S,true);else sun(cx,y2,S);dot(X,Y,S*1.02,"#02040a");
+  if(!tot&&d<.17){const px=cx-Math.sign(u)*S*ca,py=y2-Math.sign(u)*S*sa,g=x.createRadialGradient(px,py,0,px,py,S*.6);g.addColorStop(0,"#fff");g.addColorStop(.2,"rgba(255,255,255,.8)");g.addColorStop(1,"rgba(255,255,255,0)");dot(px,py,S*.6,g)}
+  t=tot?"पूर्ण ग्रहण · corona दिख रहा है":d<.17?"Diamond ring":d<2?"आंशिक ग्रहण":"चाँद पास आ रहा है"}
+ else{const off=u*S*4.5,X=cx+off*ca,Y=y2+off*sa,um=S*2.4,d=Math.abs(off);
+  x.setLineDash([4,6]);[["#f8717166",um],["#94a3b855",um*1.6]].forEach(([c,q])=>{x.strokeStyle=c;x.beginPath();x.arc(cx,y2,q,0,TAU);x.stroke()});x.setLineDash([]);
+  moon(X,Y,S);x.save();x.beginPath();x.arc(X,Y,S,0,TAU);x.clip();
+  const g=x.createRadialGradient(cx,y2,0,cx,y2,um*1.6);g.addColorStop(0,"rgba(45,5,4,.85)");g.addColorStop(.45,"rgba(150,45,12,.75)");g.addColorStop(.62,"rgba(120,50,30,.7)");g.addColorStop(.68,"rgba(10,10,20,.45)");g.addColorStop(1,"rgba(10,10,20,0)");x.fillStyle=g;x.fillRect(X-S,Y-S,S*2,S*2);x.restore();
+  t=d<um-S?"पूर्ण ग्रहण · Blood Moon":d<um+S?"आंशिक ग्रहण":d<um*1.6+S?"उपच्छाया":"चाँद पूरा रोशन"}
+ label((solarE?"सूर्य ग्रहण: ":"चंद्र ग्रहण: ")+t,16,y2+S*2.7,"#FBBF24");label("समझाने के लिए, स्केल पर नहीं",16,y2+S*2.7+15,"#8fb3cc")}
+function loadQuakes(){get("https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/4.5_day.geojson").then(d=>quakes=d.features.map(f=>({m:f.properties.mag,p:f.properties.place,t:f.properties.time,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}))).catch(()=>{})}
+const qtext=q=>"M"+q.m+" · "+q.p+" · "+new Date(q.t).toLocaleString("en-IN");
+loadQuakes();setInterval(()=>{if(!document.hidden)loadQuakes()},3e5);
+let me=null,wid=null,geoAt=null;
+function stopLoc(){if(wid!==null)navigator.geolocation.clearWatch(wid);wid=null;$("loc").textContent="📍 My Location"}
+function locate(){if(!navigator.geolocation){brief("Location","इस जगह GPS उपलब्ध नहीं है।");return}
+ stopLoc();let first=true;$("loc").textContent="Searching…";brief("Location","GPS ढूँढ रहा हूँ…");
+ wid=navigator.geolocation.watchPosition(p=>{const c=p.coords,a=c.latitude,b=c.longitude;
+  if(!me)me=["मेरी लोकेशन",a,b,undefined,""];me[1]=a;me[2]=b;me.acc=Math.round(c.accuracy);$("loc").textContent="Stop GPS";
+  me[4]=a.toFixed(5)+", "+b.toFixed(5)+" · सटीकता ±"+me.acc+" m";
+  if(first){first=false;setMode("earth");pick(me);zt=2.3}
+  if(!geoAt||Math.hypot(a-geoAt[0],b-geoAt[1])>.003){geoAt=[a,b];get("https://api.bigdatacloud.net/data/reverse-geocode-client?latitude="+a+"&longitude="+b+"&localityLanguage=hi").then(d=>me.place=[d.locality,d.city,d.principalSubdivision,d.countryName].filter((v,i,l)=>v&&l.indexOf(v)==i).join(", ")).catch(()=>{geoAt=null})}
+ },e=>{stopLoc();brief("Location",e.code==1?"Location permission बंद है। उसे चालू करें।":"Location नहीं मिली। GPS चालू करके दोबारा दबाएँ।")},{enableHighAccuracy:true,timeout:20000,maximumAge:0})}
+$("loc").onclick=()=>wid===null?locate():stopLoc();
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&wid!==null)stopLoc()});
+const parse=d=>{if(typeof d!="string")return d||{};try{const p=JSON.parse(d);return typeof p==="object"&&p!==null?p:{text:String(p),summary:String(p)}}catch(e){return{text:d,summary:d}}};
+const n=v=>v==null?"—":v;
+window.onGlobeInitCoords=d=>{d=parse(d);const a=+d.lat,b=+d.lon;if(isFinite(a)&&isFinite(b)){CITY[0]=[d.city||CITY[0][0],a,b,CITY[0][3],CITY[0][4]];fly=[a*R,b*R]}const im=String(d.mode||"").toLowerCase();const iq=String(d.query||"").trim();if(im=="blackhole"){setMode("galaxy");bh=true;$("scale").textContent="BLACK HOLE";brief("Sagittarius A*","हमारी galaxy के बीच का supermassive black hole (~40 लाख सूरज जितना भारी, 26,000 ly दूर)।")}else if(im=="eclipse"){setMode("solar");ec=1;ph=0;rx=.5;ry=0;$("scale").textContent="ECLIPSE";brief("Eclipses",ECL)}else if(im=="lunar"){setMode("solar");ec=2;ph=0;rx=.5;ry=0;$("scale").textContent="ECLIPSE";brief("Eclipses",ECL)}else if(MODES.includes(im)){setMode(im)}else{setMode("earth")}if(iq)ask(iq)};
+window.onMicState=d=>{d=parse(d);const mb=$("mic"),ml=$("mic-lbl");if(mb){mb.classList.toggle("on",!!d.listening);mb.classList.remove("barge")}if(ml)ml.textContent=d.listening?"Listening…":"Voice"};
+window.onBargeIn=()=>{const mb=$("mic"),ml=$("mic-lbl");if(mb){mb.classList.add("on","barge")}if(ml)ml.textContent="Barge-In…"};
+window.onSpeakingState=d=>{d=parse(d);const t=$("title");if(t&&!d.speaking&&t.textContent.startsWith("🔊"))t.textContent="JARVIS";else if(t&&d.speaking)t.textContent="🔊 JARVIS (Live Duplex)"};
+window.onGlobeIntel=d=>{appIntel=true;d=parse(d);cards([["Weather",n(d.temp)+"° "+(d.weather||"")],["AQI / PM2.5",n(d.aqi)+" / "+n(d.pm25)],["Wind / Humidity",n(d.wind)+" · "+n(d.humidity)+"%"]]);brief(d.city||"Intel",d.summary||"")};
+window.onGlobeAskReply=d=>{d=parse(d);brief("JARVIS",d.text||"")};
+window.onPartialSpeech=d=>{d=parse(d);if(d.text)$("q").value=String(d.text)};
+window.onGlobeVoice=t=>{$("q").value=String(t);ask(String(t))};
+
+const ECL="आने वाले ग्रहण:\n6 Feb 2027 वलयाकार सूर्य ग्रहण\n20 Feb 2027 उपच्छाया चंद्र ग्रहण\n2 Aug 2027 पूर्ण सूर्य ग्रहण (स्पेन, उत्तर अफ्रीका, सऊदी)\n12 Jan 2028 आंशिक चंद्र ग्रहण\n26 Jan 2028 वलयाकार सूर्य ग्रहण\n22 Jul 2028 पूर्ण सूर्य ग्रहण (ऑस्ट्रेलिया)\n31 Dec 2028 पूर्ण चंद्र ग्रहण";
+function showPlanet(p){planet=p;cards([["Distance",p[1]+" AU"],["Temp (avg)",p[9]],["Moons",p[10]]]);brief(p[0],"औसत orbital speed: "+p[8]+" km/s\nएक साल: "+p[3]+" पृथ्वी-दिन\nSolar storm / NEO का live data ऐप के ज़रिए पूछें।")}
+let appIntel=false,ph=0;
+function setRate(v){rate=Math.max(.25,Math.min(8,v));$("spd").value=rate;$("rate").textContent=rate+"x"}
+function setPlay(v){playing=v;$("play").textContent=v?"⏸ Pause":"▶ Play"}
+const HI=["बुध","शुक्र","","मंगल","बृहस्पति","शनि","अरुण","वरुण"];
+window.jarvisCommand=q=>{const s=String(q).toLowerCase().trim();if(s.split(/\s+/).length>4||/क्या|क्यों|कैसे|कितन|कौन|what|why|how|kya|kyu|kaise|\?/.test(s))return false;
+ const i=P.findIndex((p,i)=>p[0]!="Earth"&&(s.includes(p[0].toLowerCase())||s.includes(HI[i])));
+ if(i>=0){setMode("solar");showPlanet(P[i])}
+ else if(/रोको|रुको|ruko|roko|pause|\bstop\b/.test(s))setPlay(false);
+ else if(/चलाओ|chalao|\bplay\b|resume/.test(s))setPlay(true);
+ else if(/तेज|tez|faster/.test(s))setRate(rate*2);
+ else if(/धीर|dheer|dhire|slow/.test(s))setRate(rate/2);
+ else if(/zoom out|ज़ूम आउट|छोटा|chota/.test(s))zt=Math.max(.5,zoom[mode]/1.5);
+ else if(/zoom|ज़ूम|बड़ा|bada/.test(s))zt=Math.min(4,zoom[mode]*1.5);
+ else if(/चांद|चाँद|chand|\bmoon\b/.test(s)){setMode("solar");ec=2;ph=0;$("scale").textContent="MOON"}
+ else return false;return true};
+function ask(q){if(!q.trim())return;if(jarvisCommand(q))return;const s=q.toLowerCase();
+ bh=false;if(/my location|meri location|मेरी लोकेशन|मैं कहाँ/.test(s)){locate();return}
+ if(/eclipse|ग्रहण/.test(s)){setMode("solar");ec=/lunar|चंद्र/.test(s)?2:1;ph=0;rx=.5;ry=0;$("scale").textContent="ECLIPSE";brief("Eclipses",ECL);return}
+ if(/quake|भूकंप/.test(s)){setMode("earth");brief("भूकंप (M4.5+, पिछले 24 घंटे)",quakes.length?[...quakes].sort((a,b)=>b.m-a.m).slice(0,6).map(qtext).join("\n")+"\nSource: USGS":"Data अभी नहीं मिला। इंटरनेट जाँचें।");loadQuakes();return}
+ const c=CITY.find(c=>s.includes(c[0].toLowerCase()));
+ if(c){setMode("earth");pick(c)}else if(/india/.test(s)){setMode("earth");pick(CITY[1])}else if(/black hole/.test(s)){setMode("galaxy");bh=true;$("scale").textContent="BLACK HOLE";brief("Sagittarius A*","हमारी galaxy के बीच का supermassive black hole, लगभग 40 लाख सूरज जितना भारी, हमसे करीब 26,000 light-years दूर। यह दृश्य कलात्मक simulation है।")}else if(/milky|galaxy/.test(s))setMode("galaxy");else if(/multi/.test(s))setMode("multiverse");else if(/universe/.test(s))setMode("universe");else if(/solar|planet|sun/.test(s))setMode("solar");else if(/global|earth/.test(s))setMode("earth");
+ const t=sel&&mode=="earth"?sel:null;
+ if(/eclipse|ग्रहण/.test(s)){brief("Eclipses",ECL);return}
+ brief("JARVIS","सोच रहा हूँ…");
+ if(!bridge("askGlobeAi",q,planet?planet[0]:t?t[0]:mode,t?t[1]:0,t?t[2]:0))brief("JARVIS (DEMO)","ऑफ़लाइन preview में AI जुड़ा नहीं है। ऐप में यह सवाल आपके मॉडल को जाएगा: "+q)}
+
+const MODES=["earth","solar","galaxy","universe","multiverse"];
+function setMode(m){bh=false;ec=0;if(m!=mode){fade=0;rx=.5;ry=0}mode=m;planet=null;$("scale").textContent=m=="multiverse"?"THEORETICAL PHYSICS SIMULATION":m.toUpperCase();
+ [...$("dock").children].forEach((b,i)=>b.classList.toggle("on",MODES[i]==m));glc.style.display=m=="earth"?"":"none";
+ const M={earth:[["Weather","—"],["AQI","—"],["Wind","—"]],solar:[["Planets","8"],["Sun surface","~5500°C"],["Space weather","No live feed"]],galaxy:[["Sun → Sgr A*","~26,000 ly"],["Sgr A* mass","~4M Suns"],["Stars","100–400 bn"]],universe:[["Diameter","~93 bn ly"],["Age","~13.8 bn yr"],["CMB","2.725 K"]],multiverse:[["Status","Unproven"],["Observed","None"],["Type","Theory"]]};cards(M[m]);
+ if(m=="galaxy")brief("Milky Way","बीच में Sagittarius A* black hole है। हम एक spiral arm (Orion Spur) में हैं।");
+ if(m=="universe")brief("Observable Universe","Galaxies cosmic web के धागों पर जमा हैं। हमारा घर: Laniakea supercluster। यह दृश्य प्रतीकात्मक है, स्केल पर नहीं।");
+ if(m=="multiverse")brief("Multiverse (सिर्फ़ theory)","बुलबुले पर टैप करें।")}
+MODES.forEach(m=>{const b=document.createElement("button");b.textContent={earth:"Earth",solar:"Solar",galaxy:"Galaxy",universe:"Universe",multiverse:"Multiverse"}[m];b.onclick=()=>setMode(m);$("dock").append(b)});
+["Scan India","Earthquakes","Global Intel","Solar Storm","Milky Way","Black Hole","Multiverse","Eclipse","Lunar Eclipse"].forEach(t=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>ask(t);$("chips").append(b)});
+let playing=true,rate=2;
+$("play").onclick=()=>{playing=!playing;$("play").textContent=playing?"⏸ Pause":"▶ Play"};
+$("spd").oninput=e=>{rate=+e.target.value;$("rate").textContent=rate+"x"};
+$("tl").oninput=e=>{ph=+e.target.value+1;playing=false;$("play").textContent="▶ Play"};
+const sendQ=()=>{const v=$("q").value.trim();if(!v)return;$("q").value="";ask(v)};$("ask").onclick=sendQ;$("q").onkeydown=e=>{if(e.key=="Enter"){e.preventDefault();sendQ()}};
+$("mic").onclick=()=>{if(!bridge("startVoiceCapture"))brief("Mic","आवाज़ सिर्फ़ ऐप के अंदर चलेगी।")};
+$("save").onclick=()=>{const ok=bridge("saveGlobeToSecondBrain",$("title").textContent,$("text").textContent);$("save").textContent=ok?"Sent ✓":"ऐप में ही save होगा";setTimeout(()=>$("save").textContent="Save → _research/",1500)};
+$("tog").onclick=()=>$("tog").textContent=document.body.classList.toggle("hide")?"Show ▴":"Hide ▾";
+$("glow").onclick=()=>{glow=(glow+1)%3;$("glow").textContent="Glow: "+["LOW","STUDIO","VIVID"][glow]};
+$("dup").onclick=()=>{try{if(window.NeuroPilot&&NeuroPilot.toggleDuplexMode){const on=!!NeuroPilot.toggleDuplexMode();$("dup").classList.toggle("on",on);$("dup").textContent=on?"🔊 Duplex":"🔇 Duplex"}else brief("Duplex","App mode mein available hai.")}catch(e){}};
+$("wake").onclick=()=>{try{if(window.NeuroPilot&&NeuroPilot.toggleWakeDaemon){const on=!!NeuroPilot.toggleWakeDaemon();$("wake").classList.toggle("on",on);$("wake").textContent=on?"🎙️ Wake ON":"🎙️ Wake"}else brief("Wake Daemon","App mode mein available hai.")}catch(e){}};
+$("stats").onclick=()=>{try{if(window.NeuroPilot&&NeuroPilot.getRealtimeTelemetry){const t=parse(NeuroPilot.getRealtimeTelemetry());brief("⚡ Realtime Telemetry",t.report||JSON.stringify(t))}else brief("Telemetry","App mode mein live TTFT aur Circuit Health dikhta hai.")}catch(e){}};
+
+/* coarse continent outlines, lon,lat */
+const LAND=["-168,66 -156,71 -128,70 -95,68 -82,70 -80,63 -65,60 -56,52 -66,45 -70,43 -76,35 -81,31 -80,25 -83,29 -90,29 -97,27 -97,21 -95,18 -90,21 -87,21 -88,16 -83,15 -83,10 -78,9 -80,7 -86,12 -97,16 -105,20 -112,29 -114,31 -110,23 -115,29 -117,33 -124,40 -124,48 -135,58 -146,61 -152,59 -163,55 -158,58 -166,61","-120,72 -90,73 -68,70 -80,77 -100,79 -122,76","-55,60 -43,60 -22,70 -18,81 -35,83 -60,82 -70,77 -54,70","-85,22 -77,23 -74,20 -80,22","-80,9 -72,12 -60,9 -52,5 -50,0 -35,-6 -39,-14 -40,-22 -48,-25 -53,-34 -58,-35 -57,-39 -65,-42 -66,-48 -69,-52 -68,-55 -74,-52 -73,-42 -71,-33 -70,-18 -76,-14 -81,-5 -77,7","-17,15 -17,21 -9,33 -6,36 10,37 11,34 20,31 32,31 37,21 43,12 51,12 48,5 40,-3 41,-15 35,-20 33,-26 28,-33 20,-35 12,-17 14,-12 9,-1 10,4 4,6 -8,4 -17,13","-9,37 -6,36 0,39 3,42 8,44 16,38 18,40 13,44 19,42 23,37 24,41 29,41 27,37 36,36 34,28 43,13 52,16 59,22 56,26 51,24 48,30 57,26 67,25 73,19 77,8 80,13 80,16 87,21 91,22 94,16 98,8 103,1 100,13 105,9 109,12 106,20 110,21 117,23 122,30 119,35 122,37 118,38 122,40 125,39 126,34 129,35 131,43 140,46 141,53 137,55 143,59 155,59 157,51 163,58 179,65 180,69 150,72 105,77 68,69 44,68 33,69 41,66 35,65 28,71 15,68 5,62 6,58 11,59 13,55 18,59 17,62 22,65 25,65 22,60 30,60 21,57 20,55 10,54 8,57 8,54 -2,49 -5,48 -2,43 -9,43","-5,50 1,51 1,53 -2,56 -3,58 -6,57 -3,54 -5,52","-10,52 -6,52 -6,55 -9,54","-24,65 -14,66 -14,64 -21,63","130,31 136,34 140,35 142,39 140,41 137,37 130,34","140,42 145,43 142,45","80,10 82,7 80,6","95,6 106,-6 101,-3","105,-6 114,-8 106,-7.5","109,2 117,7 119,1 116,-4 110,-3","131,-1 141,-3 150,-10 141,-9","120,18 122,14 126,7 122,7","114,-22 122,-17 129,-15 132,-11 137,-12 136,-15 141,-17 142,-11 146,-19 153,-28 150,-37 141,-38 138,-35 131,-31 115,-34","173,-35 178,-38 175,-41","174,-41 167,-46 171,-44","44,-25 44,-17 49,-12 50,-15 47,-25","-180,-72 180,-72 180,-90 -180,-90"];
+const SEA=["-95,59 -93,64 -83,66 -78,62 -78,55 -82,52 -93,57","28,42 41,41 37,45 32,46 29,45","49,37 54,37 53,42 51,47 47,45 49,40"];
+let prog,U={};
+if(gl){const t=document.createElement("canvas");t.width=2048;t.height=1024;const g=t.getContext("2d");g.fillStyle="#000";g.fillRect(0,0,2048,1024);
+ const px=a=>(+a+180)/360*2048,py=b=>(90-b)/180*1024,poly=(p,c)=>{g.fillStyle=c;g.beginPath();p.split(" ").forEach(q=>{const[a,b]=q.split(",");g.lineTo(px(a),py(b))});g.closePath();g.fill()};
+ LAND.forEach(p=>poly(p,"#f00"));SEA.forEach(p=>poly(p,"#000"));g.globalCompositeOperation="lighter";
+ "10,23,28,9 46,23,12,9 57,32,9,6 70,27,5,5 134,-25,18,10 88,38,16,6 105,43,12,5 -112,34,9,8 20,-23,8,8 -69,-23,3,11 -68,-45,4,9 63,43,13,6".split(" ").forEach(d=>{const[a,b,w,h]=d.split(",").map(Number);g.save();g.translate(px(a),py(b));g.scale(w*5.7,h*5.7);const G=g.createRadialGradient(0,0,0,0,0,1);G.addColorStop(.4,"rgba(0,0,255,1)");G.addColorStop(1,"rgba(0,0,255,0)");g.fillStyle=G;g.fillRect(-1,-1,2,2);g.restore()});
+ const lamp=(a,b,z,al)=>{g.fillStyle="rgba(0,255,0,"+al+")";g.fillRect(px(a),py(b),z,z)};let k=0;const rn=()=>{const v=Math.sin(++k*12.9898)*43758.5453;return v-Math.floor(v)-.5};
+ /* lon,lat,radius(deg),count: population regions then cities */
+ ("80,26,9,900 78,15,6,450 115,32,9,1100 10,49,13,1300 -80,39,10,1000 -95,37,13,600 137,35,4,350 110,-7,5,200 -46,-22,5,250 31,28,1.5,150 45,25,7,120 38,55,7,250 "+
+ CITY.map(c=>c[2]+","+c[1]+",1.6,130").join(" ")+" 88,22.5,2,150 67,25,1.5,100 74,31.5,1.5,100 90,23.7,1.5,100 100.5,13.7,1.5,90 106.8,-6.2,1.5,100 121,14.6,1.2,80 127,37.5,1.5,150 114,22.5,2,200 -99,19.4,2,150 -118,34,2,170 -87,42,2,140 -58,-34.6,1.5,100 3.4,6.5,1.5,80 28,-26,1.5,80 29,41,1.5,110 51.4,35.7,1.5,100 -3.7,40.4,1.5,90 144.9,-37.8,1.2,60").split(" ").forEach(d=>{const[a,b,r,n]=d.split(",").map(Number);for(let i=0;i<n;i++){const f=Math.pow(rn()+.5,1.6)*r,an=rn()*TAU;lamp(a+Math.cos(an)*f,b+Math.sin(an)*f*.8,i<12&&n<300?3:1.6,i<12?.9:.45)}});
+ g.globalCompositeOperation="source-over";
+ const sh=(k,s)=>{const o=gl.createShader(k);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o};
+ prog=gl.createProgram();gl.attachShader(prog,sh(gl.VERTEX_SHADER,"attribute vec2 p;void main(){gl_Position=vec4(p,0,1);}"));
+ gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`precision highp float;uniform sampler2D m;uniform vec3 s;uniform vec2 c,v;uniform float r,t,G,B;
+float h(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+float nz(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1)),f.x),f.y),f.z);}
+float band(float k,float a){return nz(vec3(k*6.,cos(a)*2.,sin(a)*2.))*.65+nz(vec3(k*15.,cos(a)*4.,sin(a)*4.))*.35;}
+vec3 rot(vec3 n){float y=n.y*cos(v.x)+n.z*sin(v.x),z=n.z*cos(v.x)-n.y*sin(v.x);return vec3(n.x*cos(v.y)+z*sin(v.y),y,z*cos(v.y)-n.x*sin(v.y));}
+void main(){if(B>.5){vec2 p=(gl_FragCoord.xy-c)/r*6.;float tl=.03+v.x*.2;p=mat2(.99,-.14,.14,.99)*p;
+vec3 o=vec3(0.,sin(tl),-cos(tl))*16.,d=normalize(-o+vec3(p.x,p.y*cos(tl),p.y*sin(tl))),col=vec3(0.),L=cross(o,d);float L2=dot(L,L),left=1.,gone=0.;
+for(int i=0;i<140;i++){float r2=dot(o,o);if(r2<1.){gone=1.;break;}if(r2>320.&&dot(o,d)>0.)break;
+float dt=clamp(.09*sqrt(r2),.05,1.6);d-=1.5*L2*o/pow(r2,2.5)*dt;vec3 n=o+d*dt;
+if(o.y*n.y<0.){vec3 q=mix(o,n,o.y/(o.y-n.y));float k=length(q.xz);if(k>2.6&&k<9.){float a=atan(q.z,q.x)+t*1.2,p1=fract(t*.25),p2=fract(p1+.5),w=40./pow(k,1.5);
+float bm=mix(band(k,a+p1*w),band(k,a+p2*w+2.),abs(2.*p1-1.)),sw=.08+2.*pow(max(bm,1e-4),2.5),f=smoothstep(2.6,3.1,k)*(1.-smoothstep(5.,9.,k));
+col+=mix(vec3(1.,.35,.06),vec3(1.,.92,.75),clamp((5.-k)/2.4,0.,1.))*sw*f*(1.-.55*q.x/k)*left*(.8+.4*G);left*=1.-.75*f;}}o=n;}
+col+=vec3(1.,.5,.18)*exp(-abs(length(p)-2.7)*1.7)*.14*G*(1.-gone);col+=vec3(step(.996,h(floor(normalize(d)*170.))))*left*(1.-gone);
+gl_FragColor=vec4(col/(1.+col*.25)+vec3(.012,.024,.047)*(1.-gone),1.);return;}
+vec2 p=(gl_FragCoord.xy-c)/r;float d=dot(p,p);vec3 col=vec3(.012,.024,.047);
+if(d<1.){vec3 n=vec3(p,sqrt(1.-d)),w=rot(n),e=rot(vec3(0,0,1));
+vec2 uv=vec2(atan(w.x,w.z)/6.28318+.5,.5-asin(clamp(w.y,-1.,1.))/3.14159);
+float nn=nz(w*14.)*.6+nz(w*40.)*.4,sun=dot(w,s),day=smoothstep(-.15,.25,sun);
+vec2 u2=uv+(vec2(nz(w*22.),nz(w*22.+7.))-.5)*.006+(vec2(nz(w*90.),nz(w*90.+3.))-.5)*.0018;
+vec4 tx=texture2D(m,u2);float land=smoothstep(.35,.65,tx.r);
+float shelf=.25*(texture2D(m,u2+vec2(.005,0.)).r+texture2D(m,u2-vec2(.005,0.)).r+texture2D(m,u2+vec2(0.,.008)).r+texture2D(m,u2-vec2(0.,.008)).r);
+vec3 sea=mix(vec3(.008,.055,.17),vec3(.03,.24,.34),shelf*.85);
+vec3 green=mix(vec3(.035,.14,.055),vec3(.2,.29,.11),smoothstep(.3,.75,nn)),sand=mix(vec3(.62,.47,.27),vec3(.42,.25,.14),nz(w*55.));
+vec3 soil=mix(green,sand,smoothstep(.1,.75,tx.b+(nn-.5)*.5));soil=mix(soil,vec3(.27,.27,.2),smoothstep(.75,.9,abs(w.y)));
+soil*=1.+(nz(w*70.)-nz((w+s*.008)*70.))*1.1;
+vec3 base=mix(sea,soil,land);
+base=mix(base,vec3(.8,.86,.9),smoothstep(.82,.93,abs(w.y)));
+vec3 q=w+(nz(w*3.)-.5)*.35+vec3(t*.004,0,0);float cl=smoothstep(.5,.82,nz(q*5.)*.55+nz(q*13.)*.3+nz(q*37.)*.15);
+col=mix(base,vec3(.85),cl*.7)*(.04+day*max(sun,.15));
+col+=vec3(1,.85,.6)*pow(max(dot(w,normalize(s+e)),1e-4),60.)*(1.-land)*day*.6;
+col+=vec3(1.,.72,.36)*min(tx.g*1.5,1.)*(1.-day)*(.6+1.4*pow(max(nz(w*190.),1e-4),3.))*(1.-cl*.65);
+col+=(base*.16+vec3(.012,.018,.035)*cl)*(1.-day);
+float au=(abs(w.y)-.91)*26.;col+=vec3(.9,.35,.1)*exp(-sun*sun*60.)*.14+vec3(.1,.9,.5)*exp(-au*au)*(1.-day)*nz(w*24.+t*.5)*.6*G;col+=vec3(.2,.65,1)*pow(max(1.-n.z,1e-4),3.)*(.25+.75*day)*G;}
+else col+=vec3(.2,.65,1)*exp(-(sqrt(d)-1.)*22.)*.55*G;
+gl_FragColor=vec4(col,1);}`));
+ gl.linkProgram(prog);gl.useProgram(prog);
+ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+ gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,t);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+ "s c v r t G B".split(" ").forEach(k=>U[k]=gl.getUniformLocation(prog,k))}
+
+const vec=(a,b)=>[Math.cos(a)*Math.sin(b),Math.sin(a),Math.cos(a)*Math.cos(b)];
+function view([X,Y,Z],cx,cy,r){const a=X*Math.cos(lo)-Z*Math.sin(lo),z=X*Math.sin(lo)+Z*Math.cos(lo),b=Y*Math.cos(la)-z*Math.sin(la),c=Y*Math.sin(la)+z*Math.cos(la);return[cx+a*r,cy-b*r,c,c>0||Math.hypot(a,b)>1]}
+const dot=(X,Y,r,c,g)=>{x.beginPath();x.arc(X,Y,r,0,TAU);x.fillStyle=c;x.shadowColor=c;x.shadowBlur=g?glow*8:0;x.fill();x.shadowBlur=0};
+const label=(s,X,Y,c="#EAF6FF")=>{x.fillStyle=c;x.font="11px system-ui";x.fillText(s,X,Y)};
+function line(pts,c){x.beginPath();let on=false;pts.forEach(p=>{if(!p[3]){on=false;return}on?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]);on=true});x.strokeStyle=c;x.lineWidth=1;x.stroke()}
+
+const SATS=[["ISS",51.6,1.06,1],["STARLINK-9",53,1.09,1.1],["GSAT-30",0,1.55,.1],["NOAA-21",98.7,1.14,.8],["SENTINEL-2",98.6,1.12,.85]];
+function earth(cx,cy,r){
+ if(gl&&glc.width!=Math.floor(W*D)){glc.width=W*D;glc.height=H*D}
+ if(gl){gl.uniform1f(U.B,0);const d=new Date(),doy=(d-Date.UTC(d.getUTCFullYear(),0,0))/864e5;
+  const s=vec(-23.44*R*Math.cos(TAU*(doy+10)/365),(12-d.getUTCHours()-d.getUTCMinutes()/60)*15*R);
+  gl.viewport(0,0,glc.width,glc.height);gl.uniform3fv(U.s,s);gl.uniform2f(U.c,cx*D,(H-cy)*D);gl.uniform1f(U.r,r*D);gl.uniform2f(U.v,la,lo);gl.uniform1f(U.t,T);gl.uniform1f(U.G,[.4,.8,1.3][glow]);gl.drawArrays(gl.TRIANGLES,0,3)}
+ SATS.forEach(([name,inc,rad,sp],i)=>{const at=a=>{const X=Math.cos(a),Y=Math.sin(a)*Math.sin(inc*R),Z=Math.sin(a)*Math.cos(inc*R),k=i*1.3;return view([(X*Math.cos(k)+Z*Math.sin(k))*rad,Y*rad,(Z*Math.cos(k)-X*Math.sin(k))*rad],cx,cy,r)};
+  if(name=="ISS"&&iss){const q=view(vec(iss.latitude*R,iss.longitude*R).map(v=>v*1.06),cx,cy,r);if(q[3]){dot(q[0],q[1],4,"#FBBF24",1);label("ISS · live",q[0]+6,q[1],"#FBBF24")}return}
+  const a=T*sp*.25+i*2;line([...Array(30)].map((_,j)=>at(a-j*.04)),"#38bdf866");const p=at(a);if(p[3]){dot(p[0],p[1],2.5,"#34D399",1);label(name,p[0]+5,p[1],"#8fb3cc")}});
+ [[1,3],[3,4],[4,6],[1,5]].forEach(([i,j],k)=>{const A=vec(CITY[i][1]*R,CITY[i][2]*R),B=vec(CITY[j][1]*R,CITY[j][2]*R);
+  const arc=t=>{const v=A.map((a,m)=>a*(1-t)+B[m]*t),l=(1+.18*Math.sin(Math.PI*t))/Math.hypot(...v);return view(v.map(a=>a*l),cx,cy,r)};
+  line([...Array(33)].map((_,m)=>arc(m/32)),"#fbbf2466");const p=arc((T*.12+k*.25)%1);if(p[3])dot(p[0],p[1],2,"#FBBF24",1)});
+ quakes.forEach((q,i)=>{const p=view(vec(q.lat*R,q.lon*R),cx,cy,r);if(p[2]<=0)return;const k=(T*.8+i*.17)%1;x.strokeStyle="rgba(248,113,113,"+(1-k)+")";x.beginPath();x.arc(p[0],p[1],3+k*q.m*3,0,TAU);x.stroke();dot(p[0],p[1],2,"#f87171");hits.push([p[0],p[1],10,()=>brief("भूकंप",qtext(q)+"\nSource: USGS")])});
+ if(me){const p=view(vec(me[1]*R,me[2]*R),cx,cy,r);if(p[2]>0){const k=(T*.5)%1;x.strokeStyle="rgba(52,211,153,"+(1-k)+")";x.lineWidth=2;x.beginPath();x.arc(p[0],p[1],6+k*22,0,TAU);x.stroke();x.lineWidth=1;dot(p[0],p[1],5,"#34D399",1);label("आप यहाँ हैं",p[0]+10,p[1]+4,"#34D399")}
+  if(me.place)label("📍 "+me.place,14,78,"#34D399");label(me[4],14,94)}
+ CITY.forEach(c=>{const p=view(vec(c[1]*R,c[2]*R),cx,cy,r);if(p[2]<=0)return;dot(p[0],p[1],3,"#38BDF8",1);hits.push([p[0],p[1],18,()=>pick(c)]);
+  if(c==sel){const s=14+3*Math.sin(T*5);x.strokeStyle="#FBBF24";x.beginPath();x.arc(p[0],p[1],s,T,T+4.5);x.moveTo(p[0]-s-7,p[1]);x.lineTo(p[0]-5,p[1]);x.moveTo(p[0]+5,p[1]);x.lineTo(p[0]+s+7,p[1]);x.stroke();label(c[0],p[0]+s,p[1]-s,"#FBBF24")}})}
+
+/* name,AU,ecc,period days,mean longitude J2000,perihelion,color,size,km/s,temp,moons */
+const P=[["Mercury",.39,.206,88,252,77,"#a8a29e",3,47.4,"167°C",0],["Venus",.72,.007,224.7,182,132,"#e9c27a",4,35,"464°C",0],["Earth",1,.017,365.25,100,103,"#38BDF8",4.5,29.8,"15°C",1],["Mars",1.52,.093,687,355,336,"#e0714a",3.5,24.1,"-65°C",2],["Jupiter",5.2,.048,4333,34,15,"#d9b38c",9,13.1,"-110°C","90+"],["Saturn",9.54,.054,10759,50,93,"#e7d3a0",8,9.7,"-140°C","140+"],["Uranus",19.19,.047,30687,314,173,"#8be0e6",6,6.8,"-195°C","27+"],["Neptune",30.07,.009,60190,304,48,"#5b7cff",6,5.4,"-200°C","14+"]];
+function ball(X,Y,r,col,a,band){const g=x.createRadialGradient(X-Math.cos(a)*r*.6,Y-Math.sin(a)*r*.6,r*.1,X,Y,r*1.15);g.addColorStop(0,"#fff");g.addColorStop(.25,col);g.addColorStop(1,"#050a14");dot(X,Y,r,g);
+ if(band){x.save();x.beginPath();x.arc(X,Y,r,0,TAU);x.clip();x.fillStyle="#7c4a2a55";for(let j=-2;j<3;j++)x.fillRect(X-r,Y+j*r*.38,2*r,r*.14);x.restore()}}
+const rnd=k=>{const v=Math.sin(k*91.7)*43758.5;return v-Math.floor(v)};
+function solar(cx,cy,r){if(ec)return eclipse(cx,cy,r);const k=r*1.5/Math.sqrt(30),tilt=Math.max(.12,Math.min(1,.55+(rx-.5)*.6));
+ const pos=(p,E)=>{const[,a,e]=p,w=p[5]*R,q=a*(1-e*e)/(1+e*Math.cos(E)),s=Math.sqrt(q)*k;return[s*Math.cos(E+w+ry),-s*Math.sin(E+w+ry)*tilt]};
+ if(planet){const p=P.indexOf(planet),P0=at(P[p]);cx-=P0[0];cy-=P0[1]}
+ function at(p){const M=(p[4]-p[5]+360*days/p[3])*R;return pos(p,M+2*p[2]*Math.sin(M))}
+ for(let i=0;i<300;i++){const a=rnd(i)*TAU+T*.02*speed-ry,s=Math.sqrt(2.2+rnd(i+9))*k;dot(cx+s*Math.cos(a),cy+s*Math.sin(a)*tilt,.6,"#64748b")}
+ sun(cx,cy,13);
+ P.forEach(p=>{x.beginPath();for(let i=0;i<=80;i++){const[a,b]=pos(p,i/80*TAU);x.lineTo(cx+a,cy+b)}x.strokeStyle="#38bdf82a";x.stroke();
+  const[a,b]=at(p),X=cx+a,Y=cy+b;ball(X,Y,p[7]*(planet==p?3:1.15),p[6],Math.atan2(b,a),p[0]=="Jupiter"||p[0]=="Saturn");if(p[0]=="Saturn")for(let j=0;j<3;j++){x.strokeStyle=["#e7d3a0aa","#e7d3a066","#e7d3a033"][j];x.beginPath();x.ellipse(X,Y,(13+j*3)*(planet==p?3:1),(4+j)*(planet==p?3:1),-.3,0,TAU);x.stroke()}
+  if(p[0]=="Earth"){const m=days*TAU/27.3,d=planet==p?30:11;x.drawImage(MOON,X+Math.cos(m)*d-3,Y+Math.sin(m)*d*tilt-3,6,6)}label(p[0],X+p[7]+2,Y+(P.indexOf(p)%2?12:-4));hits.push([X,Y,18,()=>showPlanet(p)])})}
+
+function proj(X,Y,Z,cx,cy,r){const a=X*Math.cos(ry)-Z*Math.sin(ry),z=X*Math.sin(ry)+Z*Math.cos(ry),b=Y*Math.cos(rx)-z*Math.sin(rx),c=Y*Math.sin(rx)+z*Math.cos(rx),f=3/(3+c);return[cx+a*r*f,cy+b*r*f]}
+function blackhole(cx,cy,r){if(gl){const k=D*.65;glc.style.display="";if(glc.width!=Math.floor(W*k)){glc.width=W*k;glc.height=H*k}
+ gl.viewport(0,0,glc.width,glc.height);gl.uniform1f(U.B,1);gl.uniform2f(U.c,cx*k,(H-cy)*k);gl.uniform1f(U.r,r*1.3*k);gl.uniform2f(U.v,rx,0);gl.uniform1f(U.t,T);gl.uniform1f(U.G,[.4,.8,1.3][glow]);gl.drawArrays(gl.TRIANGLES,0,3);return}const h=r*.34;x.globalCompositeOperation="lighter";
+ const disk=front=>{for(let i=0;i<1400;i++){const d=1.25+rnd(i)*1.9,a=rnd(i+7)*TAU+T*9./(d*d),s=Math.sin(a);if((s>0)!=front)continue;x.fillStyle=d<1.7?"#fff1c9":d<2.4?"#FBBF24":"#c2560f";x.globalAlpha=(.35+glow*.2)*(Math.cos(a)<0?1:.55);x.fillRect(cx+Math.cos(a)*d*h,cy+s*d*h*.22,2.4,1.6)}x.globalAlpha=1};
+ disk(false);for(let j=0;j<14;j++){x.strokeStyle="rgba(251,191,36,"+(.3-j*.02)+")";x.lineWidth=3;x.beginPath();x.arc(cx,cy,h*(1.04+j*.035),Math.PI*1.02,TAU*.99);x.stroke()}
+ x.globalCompositeOperation="source-over";dot(cx,cy,h,"#000");x.strokeStyle="#fff1c9";x.lineWidth=1.5;x.shadowColor="#FBBF24";x.shadowBlur=8+glow*8;x.beginPath();x.arc(cx,cy,h*1.03,0,TAU);x.stroke();x.shadowBlur=0;
+ x.globalCompositeOperation="lighter";disk(true);x.globalCompositeOperation="source-over"}
+const GAL=(()=>{const c=document.createElement("canvas");c.width=c.height=900;const g=c.getContext("2d");g.translate(450,450);
+ const puff=col=>{const e=document.createElement("canvas");e.width=e.height=64;const q=e.getContext("2d"),m=q.createRadialGradient(32,32,0,32,32,32);m.addColorStop(0,"rgba("+col+",1)");m.addColorStop(1,"rgba("+col+",0)");q.fillStyle=m;q.fillRect(0,0,64,64);return e};
+ const milk=puff("205,218,255"),dust=puff("30,14,8"),pink=puff("255,120,165"),warm=puff("255,224,178");
+ let k=0;const rn=()=>rnd(++k*1.37),put=(im,X,Y,z,al)=>{g.globalAlpha=al;g.drawImage(im,X-z/2,Y-z/2,z,z)};
+ const arm=(i,off,spread)=>{const t=Math.pow(rn(),.85),d=45+t*370,an=(i%4)*TAU/4+Math.log(d/45)*2.5+off+(rn()+rn()+rn()-1.5)*spread;return[d*Math.cos(an),d*Math.sin(an),t]};
+ g.globalCompositeOperation="lighter";put(milk,0,0,900,.2);put(warm,0,0,500,.3);
+ for(let i=0;i<2400;i++){const[X,Y,t]=arm(i,0,.5);put(milk,X,Y,18+rn()*60,(i%2?.04:.085)*(1-t*.5))}
+ g.globalCompositeOperation="source-over";for(let i=0;i<1300;i++){const[X,Y,t]=arm(i,-.27,.22);put(dust,X,Y,7+rn()*24,.26*(1-t*.6))}
+ g.globalCompositeOperation="lighter";for(let i=0;i<11000;i++){const[X,Y,t]=arm(i,0,i%3?.8:3);g.globalAlpha=.25+rn()*.6;g.fillStyle=t<.25?"#ffe6bd":i%5?"#e8efff":"#9fc4ff";const z=i%157?1.1:2.4;g.fillRect(X,Y,z,z);if(i%110==0)put(pink,X,Y,16,.55)}
+ g.save();g.rotate(.5);g.scale(1.8,1);put(warm,0,0,140,.7);g.restore();put(warm,0,0,210,.8);put(warm,0,0,80,1);return c})();
+function galaxy(cx,cy,r){if(bh)return blackhole(cx,cy,r);
+ for(let i=0;i<220;i++)dot(rnd(i+40)*W,rnd(i+77)*H,rnd(i+3)*.9,"#cfe0ff66");
+ const S=r*1.6,tilt=Math.max(.2,Math.min(1,.28+rx*.36)),roll=-.4,sp=T*.04+ry;
+ x.save();x.translate(cx,cy);x.rotate(roll);x.scale(1,tilt);x.rotate(sp);x.drawImage(GAL,-S,-S,2*S,2*S);
+ if(glow){x.globalCompositeOperation="lighter";x.globalAlpha=glow*.18;x.drawImage(GAL,-S,-S,2*S,2*S)}x.restore();
+ const g=x.createRadialGradient(cx,cy,0,cx,cy,r*.34);g.addColorStop(0,"rgba(255,244,214,.95)");g.addColorStop(.3,"rgba(255,214,150,.35)");g.addColorStop(1,"rgba(255,200,130,0)");dot(cx,cy,r*.34,g);
+ const X=S*.52*Math.cos(sp+1),Y=S*.52*Math.sin(sp+1)*tilt,sx=cx+X*Math.cos(roll)-Y*Math.sin(roll),sy=cy+X*Math.sin(roll)+Y*Math.cos(roll);
+ dot(sx,sy,3,"#34D399",1);x.strokeStyle="#34D399";x.lineWidth=1;x.beginPath();x.arc(sx,sy,6+(T*8)%12,0,TAU);x.stroke();label("SOLAR SYSTEM · YOU ARE HERE (26,000 ly)",Math.max(8,Math.min(sx-60,W-235)),sy+26,"#34D399");
+ label("Sagittarius A* · टैप करें",cx+12,cy-12,"#FBBF24");hits.push([cx,cy,30,()=>ask("Black Hole")])}
+const NODES=[...Array(130)].map((_,i)=>{const v=vec((rnd(i)-.5)*Math.PI,rnd(i+5)*TAU),s=Math.cbrt(rnd(i+11));return v.map(a=>a*s)});
+const LINKS=[];NODES.forEach((a,i)=>NODES.forEach((b,j)=>{if(j>i&&Math.hypot(a[0]-b[0],a[1]-b[1],a[2]-b[2])<.34)LINKS.push([i,j])}));
+function universe(cx,cy,r){if(playing)ry+=.0008*rate;const q=NODES.map(v=>proj(...v,cx,cy,r*1.15));
+ x.strokeStyle="#38bdf840";x.lineWidth=.7;x.beginPath();LINKS.forEach(([i,j])=>{x.moveTo(...q[i]);x.lineTo(...q[j])});x.stroke();q.forEach(([X,Y],i)=>dot(X,Y,i%11?1.3:3,i%3?"#9fd4ff":"#FBBF24",i%11==0));
+ x.strokeStyle="#c084fc55";x.lineWidth=6;x.beginPath();x.arc(cx,cy,r*1.3,0,TAU);x.stroke();label("CMB horizon",cx-32,cy-r*1.3-8,"#c084fc");
+ [["Laniakea (हम)",3],["Virgo",20],["Andromeda (galaxy)",47],["JWST deep field",88]].forEach(([s,i])=>{label(s,q[i][0]+5,q[i][1],"#34D399")})}
+const BUB=[["Eternal Inflation",-.4,-.5,.38,"कुछ हिस्सों में inflation रुककर अलग bubble universe बना सकता है।"],["Many-Worlds",.45,-.05,.32,"Quantum mechanics की एक व्याख्या: हर संभव नतीजा अलग branch में होता है।"],["Brane Cosmology",-.3,.55,.35,"हमारा universe किसी ऊँचे आयाम में एक membrane हो सकता है।"]];
+function multiverse(cx,cy,r){for(let i=0;i<180;i++){const z=rnd(i+7),X=(((rnd(i)*W+ry*120*z)%W)+W)%W,Y=(((rnd(i+3)*H+(rx-.5)*120*z)%H)+H)%H;dot(X,Y,z*1.5,"#38bdf855")}
+ const q=BUB.map((b,i)=>{const X=b[1],Y=b[2]+Math.sin(T+i*2)*.04,Z=[.35,-.45,.15][i],c=Y*Math.sin(rx-.5)+(X*Math.sin(ry)+Z*Math.cos(ry))*Math.cos(rx-.5),a=X*Math.cos(ry)-Z*Math.sin(ry),e=Y*Math.cos(rx-.5)-(X*Math.sin(ry)+Z*Math.cos(ry))*Math.sin(rx-.5),f=2.5/(2.5+c);return[cx+a*r*f,cy+e*r*f,b[3]*r*f,b,c,i]});
+ q.forEach((a,i)=>{const b=q[(i+1)%3];x.strokeStyle="#c084fc66";x.lineWidth=3;x.beginPath();x.moveTo(a[0],a[1]);x.quadraticCurveTo(cx,cy,b[0],b[1]);x.stroke()});
+ [...q].sort((a,b)=>b[4]-a[4]).forEach(([X,Y,s,b,,i])=>{const g=x.createRadialGradient(X-s*.3,Y-s*.3,2,X,Y,s);g.addColorStop(0,"#ffffff44");g.addColorStop(.7,["#38bdf822","#c084fc22","#34d39922"][i]);g.addColorStop(1,["#38BDF8aa","#c084fcaa","#34D399aa"][i]);dot(X,Y,s,g);label(b[0],X-40,Y);hits.push([X,Y,s,()=>brief(b[0]+" (theory)",b[4])])})}
+
+const ptr=new Map();let moved=0,pinch=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY]);if(ptr.size==1)moved=0;else moved=99;pinch=0;fly=null;zt=0;vx=vy=0};
+cv.onpointermove=e=>{const o=ptr.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(ptr.size==2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom[mode]=Math.max(.5,Math.min(4,zoom[mode]*d/pinch));pinch=d}
+ else{vx=dx;vy=dy;turn(dx,dy)}};
+function turn(dx,dy){if(mode=="earth"){lo-=dx*.006/zoom.earth;la=Math.max(-1.4,Math.min(1.4,la+dy*.006/zoom.earth))}else{ry+=dx*.006;rx=Math.max(-1,Math.min(1.3,rx+dy*.006))}}
+const up=e=>{ptr.delete(e.pointerId);pinch=0};cv.onpointercancel=up;
+cv.onpointerup=e=>{up(e);if(moved<10){vx=vy=0;if(cine>=0){cine=-1;document.body.classList.remove("cine");return}const h=hits.find(h=>Math.hypot(e.clientX-h[0],e.clientY-h[1])<h[2]);if(h)h[3]();else if(e.timeStamp-tap<300)zt=zoom[mode]>1.2?1:2;tap=e.timeStamp}};
+
+let quality=1,qmode=0,fps=60,fn=0,ft=0,good=0,vx=0,vy=0,tap=0,cine=-1,ct=0;
+const SCENES=[["earth",0,0,"Earth"],["solar",0,0,"Solar System"],["galaxy",0,0,"Milky Way"],["galaxy",1,0,"Black Hole"],["solar",0,1,"सूर्य ग्रहण"],["solar",0,2,"चंद्र ग्रहण"],["universe",0,0,"Universe"]];
+function scene(i){cine=i%SCENES.length;ct=0;const[m,b,e]=SCENES[cine];sel=null;setMode(m);bh=!!b;ec=e}
+$("cine").onclick=()=>{document.body.classList.add("cine");playing=true;scene(0)};
+$("reset").onclick=()=>{zoom[mode]=1;zt=0;vx=vy=0;rx=.5;ry=0;la=22*R;lo=78*R;fly=null;sel=null;planet=null};
+$("qual").onclick=()=>{qmode=(qmode+1)%3;quality=[1,1,.6][qmode];$("qual").textContent="Quality: "+["Auto","High","Low"][qmode];size()};
+function meter(ms){fn++;if(ms-ft<1000)return;const gap=ms-ft>2000;fps=Math.round(fn*1000/(ms-ft));fn=0;ft=ms;if(gap||qmode)return;
+ good=fps>55?good+1:0;if(fps<40&&quality>.55){quality=Math.max(.55,quality-.15);size()}else if(good>4&&quality<1){quality=Math.min(1,quality+.15);good=0;size()}}
+function size(){W=innerWidth;H=innerHeight;D=Math.min(2,devicePixelRatio||1)*quality;[cv,glc].forEach(c=>{c.width=W*D;c.height=H*D});x.setTransform(D,0,0,D,0,0)}
+addEventListener("resize",size);size();
+let last=0,raf=0;
+function frame(ms){const dt=Math.min(.05,(ms-last)/1000);last=ms;const st=playing?dt*rate:0;T+=st;ph+=st*.07;$("tl").style.display=ec?"":"none";if(ec&&playing)$("tl").value=(ph%2)-1;days+=st*5;fade=Math.min(1,fade+dt*2);
+ if(fly){const d=Math.atan2(Math.sin(fly[1]-lo),Math.cos(fly[1]-lo));lo+=d*.08;la+=(fly[0]-la)*.08;if(Math.abs(d)<.002)fly=null}else if(mode=="earth"&&!ptr.size&&!sel)lo+=st*.04;
+ if(zt){zoom[mode]+=(zt-zoom[mode])*.08;if(Math.abs(zt-zoom[mode])<.01)zt=0}
+ meter(ms);if(!ptr.size&&Math.abs(vx)+Math.abs(vy)>.2){turn(vx,vy);vx*=.93;vy*=.93}
+ if(cine>=0){ct+=dt;if(ct>10)scene(cine+1)}
+ hits=[];x.clearRect(0,0,W,H);
+ const top=60,bot=$("ui").offsetHeight,cy=(top+H-bot)/2,r=Math.max(60,Math.min(W*.38,(H-top-bot)*.42))*zoom[mode]*(.6+.4*fade);
+ x.globalAlpha=1;({earth,solar,galaxy,universe,multiverse})[mode](W/2,cy,r);
+ $("info").textContent=mode=="earth"?(la/R).toFixed(1)+"°, "+((((lo/R+180)%360)+360)%360-180).toFixed(1)+"° · satellites":mode=="solar"?"8 planets · approximate positions":"illustrative view";
+ $("info").textContent+=" · "+fps+" fps";if(cine>=0){label(SCENES[cine][3],18,H-44,"#FBBF24");label("बाहर आने के लिए टैप करें",18,H-26,"#8fb3cc")}
+ raf=requestAnimationFrame(frame)}
+document.addEventListener("visibilitychange",()=>{cancelAnimationFrame(raf);if(!document.hidden)raf=requestAnimationFrame(t=>{last=t;frame(t)})});
+setMode("earth");brief("JARVIS","किसी शहर पर टैप करें या सवाल पूछें।");raf=requestAnimationFrame(frame);
+</script></body></html>

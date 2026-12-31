@@ -1,0 +1,22 @@
+{
+  "defaultIdle": "videos/zoya_idle.mp4",
+  "listening": "videos/zoya_listening.mp4",
+  "speaking": "videos/zoya_speaking.mp4",
+  "videos": [
+    {
+      "name": "zoya_idle.mp4",
+      "label": "Zoya Idle Avatar",
+      "src": "videos/zoya_idle.mp4"
+    },
+    {
+      "name": "zoya_listening.mp4",
+      "label": "Zoya Listening Avatar",
+      "src": "videos/zoya_listening.mp4"
+    },
+    {
+      "name": "zoya_speaking.mp4",
+      "label": "Zoya Speaking Avatar",
+      "src": "videos/zoya_speaking.mp4"
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>Zoya Intruder Security Vault</title>
+<link rel="stylesheet" href="vault.css"/>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <div id="statusDot" class="pulse-dot"></div>
+      <div>
+        <div class="title">ZOYA INTRUDER SHIELD</div>
+        <div id="topSub" class="subtitle">Loading Security Core…</div>
+      </div>
+    </div>
+    <button class="close-btn" onclick="window._closeVault()">✕ Close</button>
+  </div>
+
+  <div class="wrap">
+    <div class="glass-card">
+      <div class="card-label">1. Owner Face Recognition (Image + Live)</div>
+      <div class="owner-row">
+        <div id="ownerAvatar"></div>
+        <div class="owner-meta">
+          <h3 id="ownerName">Boss — Owner Face Biometric</h3>
+          <p>Aapka chehra pehchaan kar Guard khud shaant rahega; aapke alawa kisi ne phone chhua toh Front + Back photo save hokar auto-send hogi.</p>
+          <span id="ownerBadge" class="badge warn">Checking…</span>
+        </div>
+      </div>
+      <div class="btn-grid">
+        <div class="btn primary" onclick="window._enrollLive()">📷 Enroll Live Camera</div>
+        <div class="btn primary" onclick="window._enrollGallery()">🖼️ Enroll Gallery Photo</div>
+      </div>
+    </div>
+
+    <div class="glass-card">
+      <div class="card-label">2. Sleep-Mode Guard &amp; Dual-Camera Control</div>
+      <div class="btn-grid" style="margin-top:0">
+        <div id="btnArm" class="btn primary full" onclick="window._armToggle()">🛡️ Arm Owner-Aware Guard</div>
+        <div id="btnStealth" class="btn" onclick="window._stealthToggle()">🤫 Mode: Stealth Silent ✓</div>
+        <div class="btn primary" onclick="window._testCapture()">🧪 Test Capture + Send</div>
+      </div>
+      <div class="card-label" style="margin-top:12px;margin-bottom:4px">Capture Camera Mode</div>
+      <div class="seg-row">
+        <div id="cam_both" class="seg active" onclick="window._setCam('both')">📸 Front + Back</div>
+        <div id="cam_front" class="seg" onclick="window._setCam('front')">🤳 Front Only</div>
+        <div id="cam_back" class="seg" onclick="window._setCam('back')">📷 Back Only</div>
+      </div>
+    </div>
+
+    <div class="glass-card">
+      <div class="card-label">3. Auto-Send Alerts (Telegram + WhatsApp)</div>
+      <div class="status-row">
+        <span id="chipTg" class="chip">✈️ Telegram: Off</span>
+        <span id="chipWa" class="chip">💬 WhatsApp: Off</span>
+        <span id="chipQueue" class="chip queue" style="display:none">⏳ Queued: 0</span>
+      </div>
+
+      <div class="field-group">
+        <input id="inpTgToken" class="inp" type="password" placeholder="Telegram Bot Token (@BotFather se)"/>
+        <input id="inpTgChat" class="inp" type="text" placeholder="Telegram Chat ID (@userinfobot se, e.g. 123456789)"/>
+        <div class="btn-grid" style="margin-top:2px">
+          <div class="btn primary" onclick="window._saveTelegram()">💾 Save Telegram</div>
+          <div class="btn" onclick="window._testTelegram()">✈️ Test Telegram</div>
+        </div>
+        <div class="hint-txt">✓ Telegram Bot 100% locked / Sleep Mode mein bhi bina phone khole turant Front + Back photos bhej deta hai.</div>
+      </div>
+
+      <div class="field-group" style="margin-top:12px">
+        <input id="inpWaContact" class="inp" type="text" placeholder="WhatsApp Contact Name (e.g. Papa, My 2nd Phone)"/>
+        <div class="btn-grid" style="margin-top:2px">
+          <div class="btn primary" onclick="window._saveWhatsApp()">💾 Save WhatsApp</div>
+          <div id="btnWaToggle" class="btn" onclick="window._toggleWaAuto()">💬 WA Auto: ON</div>
+        </div>
+        <div class="hint-txt">✓ Unlocked par turant WhatsApp auto-send; phone locked hone par queue hokar unlock hote hi dono photos auto-send ho jati hain.</div>
+      </div>
+
+      <details class="cloud-box">
+        <summary>⚡ Optional: WhatsApp Cloud API (Locked Screen Direct Send)</summary>
+        <div class="field-group">
+          <input id="inpWaPid" class="inp" type="text" placeholder="Meta Phone Number ID"/>
+          <input id="inpWaToken" class="inp" type="password" placeholder="Meta Permanent Access Token"/>
+          <input id="inpWaNum" class="inp" type="text" placeholder="Target WhatsApp Number with 91 (e.g. 9198XXXXXXXX)"/>
+          <div class="btn primary" onclick="window._saveWaCloud()">💾 Save WhatsApp Cloud API</div>
+        </div>
+      </details>
+    </div>
+
+    <div class="glass-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+        <div id="incCount" class="card-label" style="margin:0">INTRUDER EVIDENCE LOG (0)</div>
+        <div class="mini-btn" style="flex:0 0 auto;padding:5px 10px" onclick="window._clearAll()">🗑️ Clear All</div>
+      </div>
+      <div id="incList"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="vault.js"></script>
+</body>
+</html>
